@@ -1,0 +1,20 @@
+services:
+  chatbot-rekom:
+    build:
+      context: .
+      args:
+        CHATBOT_UID: "10001"
+    image: bilik-kucing-chatbot-rekom:production
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CHATBOT_KNOWLEDGE_SOURCE: backend
+    ports:
+      - "127.0.0.1:8014:8000"
+    volumes:
+      - chatbot-data:/data
+
+volumes:
+  chatbot-data:
+    name: bilik-kucing-rekom-production-data

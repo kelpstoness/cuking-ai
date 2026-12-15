@@ -1,0 +1,178 @@
+# Kontrak API Chatbot Rekom Bilik Kucing
+
+Chatbot menyimpan dan mencari embedding di Supabase PostgreSQL dengan pgvector. Express menyimpan perubahan admin, lalu mengirim webhook ke FastAPI. Respons `200` diberikan setelah event diproses dan penyimpanan snapshot selesai. Field `status` menjelaskan hasil pemrosesan.
+
+## Daftar endpoint
+
+| Penyedia | Endpoint | Pemanggil | Kegunaan |
+|---|---|---|---|
+| FastAPI | `GET /health` | Backend atau pemeriksa layanan | Mengecek API chatbot bisa dihubungi. |
+| FastAPI | `POST /chat` | Express | Mengirim pertanyaan pengunjung. |
+| FastAPI | `POST /events` | Express | Menerapkan perubahan knowledge ke indeks chatbot. |
+| Express | `GET /api/v1/rag/documents` | FastAPI | Mengambil isi dokumen dari feed gabungan untuk sinkronisasi penuh atau pencarian sumber bagi UUID yang belum terindeks. |
+| Express | `GET /api/v1/rag/documents?sources=<source>` | FastAPI | Mengambil dokumen dari satu sumber yang sudah dikenali untuk sinkronisasi event. |
+| Express | `GET /api/v1/rag/knowledge/{id}` | FastAPI | Mengambil isi dan revisi terbaru dari dokumen khusus di tabel `chatbot_knowledge`. |
+
+## Autentikasi
+
+- Express mengirim `Authorization: Bearer <CHATBOT_INBOUND_TOKEN>` ke `/chat` dan `/events`. Nilai token harus sama di kedua layanan.
+- FastAPI mengirim `x-rag-webhook-secret` ke dua endpoint knowledge milik Express. Nilai `CHATBOT_BACKEND_TOKEN` di FastAPI sama dengan `RAG_WEBHOOK_SECRET` di Express.
+- `/health` dapat dipanggil tanpa token dan mengembalikan `{"status":"ok"}` untuk proses FastAPI yang sedang melayani request.
+
+## POST /chat
+
+Request JSON
+
+```json
+{
+  "message": "Apa aturan sebelum masuk catroom?"
+}
+```
+
+`message` harus berisi 1 sampai 2.000 karakter setelah spasi awal dan akhir dibuang.
+
+Contoh respons `200 OK`
+
+```json
+{
+  "status": "answered",
+  "answer": "Cuci tangan dulu sebelum masuk catroom, ya.",
+  "category": "Aturan Kafe",
+  "predicted_intent": "Aturan Kafe",
+  "sources": [
+    {
+      "id": "8ce599f6-50a4-4d60-83fc-7aab98cd20c3",
+      "title": "Aturan Catroom"
+    }
+  ]
+}
+```
+
+| Status | Arti |
+|---|---|
+| `answered` | Jawaban tersedia. `category` berisi kategori dokumen pertama yang dirujuk, dan `sources` memuat ID serta judul rujukan. |
+| `no_context` | Pertanyaan masih terkait Bilik Kucing, tetapi knowledge belum cukup. `category` bernilai `null` dan `sources` kosong. |
+| `out_of_scope` | Pertanyaan di luar cakupan Bilik Kucing. `category` bernilai `null` dan `sources` kosong. |
+
+Ketiga status tersebut dikembalikan dengan HTTP `200`.
+
+`predicted_intent` berisi label hasil classifier yang dipakai untuk memilih filter awal. Nilainya bisa berbeda dari `category` jika jawaban ditemukan lewat fallback ke semua kategori. Nilainya `null` jika classifier tidak dijalankan atau tidak menghasilkan label, termasuk saat pertanyaan ditolak pada cek cakupan awal.
+
+## POST /events
+
+Kirim setelah perubahan berhasil disimpan di database Express. Set `RAG_WEBHOOK_URL` di Express ke URL lengkap FastAPI yang berakhir dengan `/events`.
+
+Contoh request JSON
+
+```json
+{
+  "event_id": "65f0eae8-3ca8-4d38-9d12-bcfc21f079c4",
+  "event": "knowledge.updated",
+  "knowledge_id": "8ce599f6-50a4-4d60-83fc-7aab98cd20c3",
+  "updated_at": "2026-12-14T10:00:00Z"
+}
+```
+
+Express membuat `event_id` untuk setiap perubahan. `knowledge_id` adalah UUID dokumen di Express. Untuk dokumen dengan `doc_id` seperti `menus:<uuid>`, kirim bagian UUID saja. `updated_at` di payload wajib menyertakan zona waktu. FastAPI membandingkan revisi dari dokumen terbaru yang dibaca dari Express dengan revisi di indeks.
+
+| Event | Tindakan FastAPI |
+|---|---|
+| `knowledge.created` | Cari dokumen terbaru berdasarkan UUID. FastAPI memakai endpoint detail untuk `chatbot_knowledge` dan feed gabungan untuk menemukan sumber lain jika UUID belum ada di indeks. Masukkan dokumen aktif ke indeks. |
+| `knowledge.updated` | Baca dokumen terbaru dari endpoint detail atau feed sumber yang dikenali. Jika revisi atau kategori berubah, perbarui indeks. Keluarkan dokumen yang hilang atau nonaktif. |
+| `knowledge.deleted` | Cari ID indeks yang cocok dengan `knowledge_id` dan hapus bila ada. |
+
+Kalau dokumen yang sebelumnya terindeks tidak lagi muncul di feed sumbernya, atau GET detail mengembalikan `404` dengan pesan `Knowledge not found`, FastAPI mengeluarkannya dari indeks. FastAPI menolak memproses event jika menemukan UUID yang sama pada beberapa entri yang cocok.
+
+Contoh respons `200 OK`
+
+```json
+{
+  "event_id": "65f0eae8-3ca8-4d38-9d12-bcfc21f079c4",
+  "status": "indexed"
+}
+```
+
+`status` bisa berupa `indexed` jika dokumen masuk atau diperbarui, `deleted` jika dokumen dikeluarkan atau event hapus mendapati entri sudah tidak ada, atau `unchanged` jika revisi dan kategori sudah sesuai atau UUID yang belum terindeks tidak ditemukan di feed.
+
+Jika Express melakukan retry untuk timeout, koneksi gagal, `429`, atau `5xx`, kirim ulang **payload dan `event_id` yang sama**. FastAPI memakai `event_id` untuk penelusuran di log. Pemeriksaan revisi dan kategori memungkinkan upaya ulang tanpa membuat embedding lagi untuk dokumen yang sama.
+
+## Respons knowledge dari Express
+
+### GET /api/v1/rag/documents
+
+Feed gabungan mencakup `site_settings`, `chatbot_knowledge`, `menus`, `promos`, `shelters`, dan `articles`. Untuk satu sumber, tambahkan `?sources=<source>`. FastAPI memeriksa `sources_included` dan `total_documents`, lalu memakai `title`, `content`, dan `metadata.updated_at` dari setiap dokumen. Kalau daftar kosong, `documents` berisi `[]`.
+
+Contoh respons untuk `GET /api/v1/rag/documents?sources=menus`
+
+```json
+{
+  "success": true,
+  "data": {
+    "sources_included": ["menus"],
+    "total_documents": 1,
+    "documents": [
+      {
+        "doc_id": "menus:6869f683-0e22-40e2-a00b-c1ca8a412982",
+        "source": "menus",
+        "title": "Menu Kafe: Catpuccino Latte",
+        "content": "Harga: Rp28.000.",
+        "metadata": {
+          "category": "Minuman",
+          "updated_at": "2026-12-14T10:00:00Z"
+        }
+      }
+    ]
+  }
+}
+```
+
+### GET /api/v1/rag/knowledge/{id}
+
+`data.id` harus sama dengan UUID di URL. `is_active` menentukan apakah dokumen masuk indeks. `updated_at` dipakai untuk mengecek revisi.
+
+```json
+{
+  "success": true,
+  "data": {
+    "id": "8ce599f6-50a4-4d60-83fc-7aab98cd20c3",
+    "title": "Aturan Catroom",
+    "category": "Aturan Kafe",
+    "content": "Pengunjung wajib mencuci tangan sebelum masuk catroom.",
+    "tags": ["catroom"],
+    "is_active": true,
+    "updated_at": "2026-12-14T10:00:00Z"
+  }
+}
+```
+
+Jika dokumen sudah dihapus, kembalikan HTTP `404`.
+
+```json
+{
+  "success": false,
+  "message": "Knowledge not found"
+}
+```
+
+## Error dari FastAPI
+
+Format respons error
+
+```json
+{
+  "error": {
+    "code": "KNOWLEDGE_SYNC_FAILED",
+    "message": "Sinkronisasi knowledge gagal. Silakan coba lagi."
+  }
+}
+```
+
+| HTTP | Kode | Kondisi |
+|---|---|---|
+| `401` | `UNAUTHORIZED` | Token hilang atau salah. |
+| `422` | `VALIDATION_ERROR` | Request chat atau event tidak valid. |
+| `503` | `AI_UNAVAILABLE` | Chat tidak dapat diproses, misalnya karena kegagalan Gemini, permintaan ke Supabase, atau rujukan jawaban yang tidak valid. |
+| `504` | `AI_TIMEOUT` | Proses menjawab melewati batas waktu. |
+| `503` | `KNOWLEDGE_SYNC_FAILED` | Proses sinkronisasi webhook gagal. |
+| `503` | `KNOWLEDGE_SYNC_UNAVAILABLE` | Sinkronisasi knowledge belum tersedia, misalnya saat mode dummy. |
+| `500` | `INTERNAL_ERROR` | Ada kesalahan internal di FastAPI. |
