@@ -64,7 +64,7 @@ class KnowledgeSyncTests(unittest.TestCase):
         folder = Path(self.enterContext(TemporaryDirectory()))
         settings = SimpleNamespace(
             source="backend", inbound_token="token-uji", timeout=12,
-            embedding_model="gemini-embedding-2", vector_path=folder,
+            embedding_model="text-embedding-3-small", vector_path=folder,
         )
         supabase_http = self.enterContext(httpx.Client(
             base_url="https://supabase.test",
@@ -274,7 +274,7 @@ class StartupSyncTests(unittest.TestCase):
                 sync = Mock()
                 sync.apply_event.return_value = "unchanged"
                 with patch.multiple(
-                    "app", GeminiProvider=Mock(), DeepSeekProvider=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
+                    "app", GeminiProvider=Mock(), OpenAIProvider=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
                     KnowledgeSync=Mock(return_value=sync),
                 ):
                     with TestClient(create_app(settings=settings, classify_intent=lambda _: "FAQ & Umum")) as client:

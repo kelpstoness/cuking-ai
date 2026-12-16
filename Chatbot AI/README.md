@@ -6,7 +6,7 @@ app_port: 8000
 
 # Chatbot Rekom Bilik Kucing
 
-FastAPI membaca dokumen dari Express dan menyimpan teks beserta embedding 768 dimensi di Supabase PostgreSQL dengan pgvector. DeepSeek menjadi penyedia utama untuk cek cakupan dan jawaban, dengan Gemini sebagai cadangan. Embedding tetap memakai Gemini agar profil indeks yang sudah ada tidak berubah. `POST /events` menerapkan perubahan dokumen ke indeks yang dipakai `POST /chat`.
+FastAPI membaca dokumen dari Express dan menyimpan teks beserta embedding 768 dimensi di Supabase PostgreSQL dengan pgvector. OpenAI memakai `text-embedding-3-small` untuk embedding serta `gpt-5.4-mini` untuk mengecek cakupan dan menyusun jawaban. Gemini menjadi cadangan untuk penyusunan jawaban. `POST /events` menerapkan perubahan dokumen ke indeks yang dipakai `POST /chat`.
 
 ## Setup Supabase
 
@@ -25,27 +25,36 @@ Salin [`.env.example`](.env.example) ke `.env` untuk deploy di VPS. Untuk Docker
 | Variable | `CHATBOT_KNOWLEDGE_SOURCE` | `backend` untuk memakai dokumen Express. |
 | Variable | `CHATBOT_BACKEND_URL` | URL dasar Express yang bisa dijangkau oleh FastAPI. |
 | Variable | `CHATBOT_RECONCILE_ON_STARTUP` | `true` untuk penyelarasan penuh, `false` untuk menggunakan indeks Supabase yang sudah ada. Default `true`. |
-| Secret | `DEEPSEEK_API_KEY` | API key DeepSeek untuk penyedia utama jawaban. |
-| Variable opsional | `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL` | Endpoint dan model DeepSeek. Default `https://api.deepseek.com` dan `deepseek-flash`. |
-| Secret | `OPENAI_API_KEY` | API key OpenAI. Dipakai kalau DeepSeek belum diisi atau gagal sebelum turun ke Gemini. |
-| Variable opsional | `OPENAI_BASE_URL`, `OPENAI_MODEL` | Endpoint dan model OpenAI. Default `https://api.openai.com/v1` dan `gpt-5.4-mini`. |
-| Secret | `GEMINI_API_KEY` | API key Gemini untuk embedding dan cadangan jawaban. |
+| Secret | `OPENAI_API_KEY` | API key OpenAI untuk penyedia utama jawaban dan embedding. |
+| Variable opsional | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` | Endpoint, model jawaban, dan model embedding OpenAI. Default `https://api.openai.com/v1`, `gpt-5.4-mini`, dan `text-embedding-3-small`. |
+| Secret | `GEMINI_API_KEY` | API key Gemini untuk cadangan jawaban. |
+| Variable opsional | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODELS` | Model cadangan Gemini dan daftar model cadangan dipisah koma. |
 | Secret | `CHATBOT_BACKEND_TOKEN` | Nilai `RAG_WEBHOOK_SECRET` milik Express. |
 | Secret | `CHATBOT_INBOUND_TOKEN` | Token Bearer yang sama dengan `CHATBOT_INBOUND_TOKEN` di Express. |
-| Variable opsional | `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` | Model generasi cadangan dan embedding. Pakai profil embedding yang sama untuk memakai kembali indeks yang sudah diisi. |
-| Variable opsional | `GEMINI_FALLBACK_MODELS` | Daftar model cadangan Gemini dipisah koma. |
-| Variable opsional | `GEMINI_REQUEST_TIMEOUT` | Batas waktu satu panggilan API AI dalam detik. Default 12. |
+| Variable opsional | `OPENAI_REQUEST_TIMEOUT` | Batas waktu satu panggilan API AI dalam detik. Default 12. |
 | Variable opsional | `CHATBOT_CHAT_TIMEOUT` | Batas waktu total satu jawaban chat dalam detik. Default 30. |
 
 Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabel terisi, `false` melewati GET feed lengkap ketika aplikasi restart. `/events` tetap aktif. Kalau ada perubahan yang terlewat saat webhook gagal, aktifkan lagi sinkronisasi penuh untuk menyelaraskan indeks.
 
 ## Urutan penyedia AI
 
-1. DeepSeek dipakai lebih dulu untuk cek cakupan dan jawaban lewat Responses API yang kompatibel dengan OpenAI.
-2. Kalau `DEEPSEEK_API_KEY` belum diisi atau DeepSeek gagal, OpenAI dipakai sebagai penyedia kedua.
-3. Kalau keduanya belum tersedia atau gagal, chatbot memakai Gemini.
-4. Gemini juga dipakai untuk semua embedding. DeepSeek dan OpenAI tidak dipakai untuk embedding di konfigurasi ini, jadi profil `gemini-embedding-2` tetap dipakai dan indeks Supabase yang sudah terisi tidak perlu dimigrasi.
-5. Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat dan model cadangan `GEMINI_FALLBACK_MODELS`.
+1. OpenAI dipakai untuk cek cakupan, jawaban, dan embedding `text-embedding-3-small` 768 dimensi.
+2. Kalau OpenAI gagal saat menyusun jawaban, Gemini dipakai sebagai penyedia cadangan.
+3. Embedding memakai satu profil OpenAI di tabel `chatbot_documents`. Jalankan `CHATBOT_RECONCILE_ON_STARTUP=true` saat pindah dari profil Gemini agar baris profil OpenAI terisi.
+4. Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat dan model cadangan `GEMINI_FALLBACK_MODELS`.
+
+## Migrasi embedding ke OpenAI
+
+1. Isi `OPENAI_API_KEY` dan set `CHATBOT_RECONCILE_ON_STARTUP=true`.
+2. Saat startup, chatbot mengambil feed Express dan mengisi profil embedding OpenAI di tabel `chatbot_documents`. Baris profil Gemini lama tetap tersimpan.
+3. Bandingkan jumlah dokumen aktif dari Express dengan jumlah baris profil OpenAI sebelum menonaktifkan sinkronisasi startup.
+
+```sql
+select embedding_profile, count(*) as jumlah_dokumen
+from public.chatbot_documents
+where knowledge_source = 'backend'
+group by embedding_profile;
+```
 
 ## Deploy
 
@@ -59,7 +68,7 @@ Di kedua target, `/data/vectordb` menyimpan snapshot JSON yang diekspor dari Sup
 
 Build Docker menyertakan [`intent_model/bilik_intent_pipeline.joblib`](intent_model/bilik_intent_pipeline.joblib), yang dimuat oleh `intent.py`. Setelah cek cakupan, model intent memilih filter awal. Kalau filter tidak tersedia, pencarian mencakup semua kategori. Kalau pencarian terfilter kosong atau model menjawab `no_context`, chatbot mencoba satu kali lagi di semua kategori dengan embedding pertanyaan yang sama.
 
-SDK OpenAI untuk DeepSeek dapat mencoba ulang kegagalan sementara hingga dua kali. Gemini memakai retry sendiri sampai tiga kali untuk `429`, `5xx`, dan timeout. Batas waktu per panggilan diatur `GEMINI_REQUEST_TIMEOUT`, sedangkan batas total satu jawaban diatur `CHATBOT_CHAT_TIMEOUT`.
+SDK OpenAI dapat mencoba ulang kegagalan sementara hingga dua kali. Gemini memakai retry sendiri sampai tiga kali untuk `429`, `5xx`, dan timeout. Batas waktu per panggilan diatur `OPENAI_REQUEST_TIMEOUT`, sedangkan batas total satu jawaban diatur `CHATBOT_CHAT_TIMEOUT`.
 
 ## Verifikasi
 
