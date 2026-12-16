@@ -11,7 +11,7 @@ from preprocessor import ADOPTER_FEATURES, CAT_FEATURES, parse_multilabel
 
 logger = logging.getLogger("uvicorn.error")
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models"
-GEMINI_TIMEOUT = 2.0
+GEMINI_TIMEOUT = 5.0
 GEMINI_TOP_COUNT = 3
 
 REASON_SCHEMA = {
