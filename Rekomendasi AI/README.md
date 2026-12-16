@@ -12,10 +12,6 @@ Calon adopter perlu membandingkan banyak profil kucing untuk menemukan kandidat 
 
 [Swagger UI](https://krzpztrk-rekomendasi-kucing.hf.space/docs) · [OpenAPI](https://krzpztrk-rekomendasi-kucing.hf.space/openapi.json) · [Kontrak API untuk backend Express](KONTRAK-API.md)
 
-**Notebook eksperimen utama** `Notebook_Rekomendasi_Kucing_Oversampling_(Utama)_Gen_AI.ipynb`. Bagian yang dirujuk adalah **4. Membentuk Pasangan dan Membagi Data**, **9. Menyiapkan Training dan Oversampling**, **10. Membandingkan Model dan Tuning XGBoost**, serta **11. Training Final dan Evaluasi Test**.
-
-[Buka notebook eksperimen utama](notebooks/Notebook_Rekomendasi_Kucing_Oversampling_%28Utama%29_Gen_AI.ipynb)
-
 ## Sumber data dan teknologi
 
 Dataset eksperimen dibuat oleh tim Data Science Bilik Kucing. Notebook membaca salinan Excel dari dua tab yang digunakan, yaitu `dataset calon adopter` dan `kucingDummy`. [Dataset sumber di Google Sheets](https://docs.google.com/spreadsheets/d/1xTqSfPbIId4OpeS9uryZnambm2HaEd9rmxjVh7M-3Wg/edit?gid=2116123712#gid=2116123712)
@@ -31,21 +27,29 @@ Dataset eksperimen dibuat oleh tim Data Science Bilik Kucing. Notebook membaca s
 | FastAPI, Pydantic, Uvicorn, HTTPX, dan python-dotenv | Penyajian REST API, validasi input, koneksi Gemini, dan konfigurasi lokal. [FastAPI](https://fastapi.tiangolo.com/) · [Pydantic](https://docs.pydantic.dev/) · [Uvicorn](https://www.uvicorn.org/) · [HTTPX](https://www.python-httpx.org/) · [python-dotenv](https://pypi.org/project/python-dotenv/) |
 | Express, Supabase, dan Hugging Face Docker Spaces | Integrasi backend, penyimpanan katalog kandidat, dan hosting FastAPI. [Express](https://expressjs.com/) · [Supabase](https://supabase.com/docs) · [Docker Spaces](https://huggingface.co/docs/hub/en/spaces-sdks-docker) |
 
-## Preprocessing dan target model
+## Penjelasan Notebook
+
+[Buka notebook eksperimen utama](notebooks/Notebook_Rekomendasi_Kucing_Oversampling_%28Utama%29_Gen_AI.ipynb)
+
+### 1. Persiapan data, encoding, dan skor acuan
+
+Notebook membaca profil adopter dan profil kucing dari Google Drive (bagian 1–3), membentuk pasangan setelah pembagian data (bagian 4), lalu melakukan encoding, menghitung skor acuan, mengaudit penalti, dan mengekspor data pasangan (bagian 5–8). Data ini dipakai untuk oversampling, perbandingan model, dan evaluasi akhir pada bagian 9–11.
 
 Notebook memeriksa kolom wajib, nilai kosong, kategori, dan ID. Setelah menyeragamkan nilai kategori, notebook membagi data berdasarkan `adopter_id`. Setiap adopter lalu dipasangkan dengan seluruh kucing berstatus `Tersedia`.
 
 Pipeline mengubah tiap pasangan menjadi **38 fitur**, terdiri dari **15 posisi biner adopter**, **15 posisi biner kucing**, dan **8 penanda penalti**. Vektor biner mencakup keramahan, energi, lama ditinggal, jenis kelamin, dan usia. Penanda penalti mencatat ketidaksesuaian seperti kondisi anak di rumah, keberadaan kucing lain, pengalaman, hunian, dan lokasi pemeliharaan. Target regresi berada pada skala **0–1** dan dihitung dengan `max(0, skor_cosine - total_penalti)`. Pipeline yang diekspor menggabungkan preprocessor dan regressor. [Implementasi preprocessing](preprocessor.py)
 
-## Pembagian data dan oversampling
+### 2. Pembagian data sebelum oversampling
 
-Notebook menggunakan seed **42** untuk membagi adopter dengan rasio **80:20**, lalu membentuk pasangan dengan katalog yang sama. Setiap ID adopter hanya muncul pada satu bagian.
+Pada bagian 4, notebook menggunakan seed **42** untuk membagi 100 adopter dengan rasio **80:20**. Setiap ID adopter hanya muncul pada satu bagian. Setiap adopter kemudian dipasangkan dengan **72 kucing berstatus `Tersedia`** dari katalog yang sama.
 
 | Bagian | Adopter | Pasangan sebelum oversampling |
 | --- | ---: | ---: |
 | Latih (80%) | 80 | 5.760 |
 | Uji (20%) | 20 | 1.440 |
 | **Total** | **100** | **7.200** |
+
+### 3. Hasil oversampling
 
 Target berupa skor kontinu. Untuk memeriksa ketimpangan distribusinya, notebook mengelompokkan skor ke empat rentang, lalu menduplikasi pasangan dari rentang yang kurang terwakili. Jumlah pasangan pada rentang tersebut ditargetkan mencapai 50% dari rentang terbesar, dengan batas tiga kali jumlah awal per rentang.
 
@@ -57,13 +61,15 @@ Target berupa skor kontinu. Untuk memeriksa ketimpangan distribusinya, notebook 
 | 0,75–1,00 | 105 | 315 |
 | **Total data latih** | **5.760** | **7.303** |
 
-Oversampling dilakukan pada bagian latih setiap fold dan pada pelatihan final. Validasi serta pengujian memakai distribusi asli. Eksperimen mencatat perubahan distribusi di atas. Pengaruh oversampling terhadap metrik belum diukur secara terpisah karena semua konfigurasi dibandingkan dengan strategi oversampling yang sama.
+Pada bagian 9, oversampling menambah **1.543 pasangan latih**. Rentang tertinggi bertambah dari **105 menjadi 315 pasangan**. Oversampling hanya diterapkan pada bagian latih tiap fold dan pada pelatihan final. Validasi serta pengujian memakai distribusi asli. Pengaruh oversampling terhadap metrik belum diukur secara terpisah karena semua konfigurasi memakai strategi yang sama.
 
-> **Placeholder foto 1** · Grafik distribusi skor sebelum dan sesudah oversampling dari notebook.
+> **Placeholder grafik 1** · Grafik batang berpasangan untuk jumlah pasangan per rentang skor sebelum dan sesudah oversampling. File `docs/images/oversampling-sebelum-sesudah.png`.
 
-## Perbandingan model dan tuning
+<!-- ![Distribusi skor sebelum dan sesudah oversampling](docs/images/oversampling-sebelum-sesudah.png) -->
 
-Semua konfigurasi memakai tiga fold `GroupKFold` yang sama, dengan `adopter_id` sebagai grup. Tabel menunjukkan rata-rata metrik validasi. MAE dan RMSE yang lebih rendah serta R² yang lebih tinggi menunjukkan prediksi yang lebih dekat dengan skor acuan.
+### 4. Hasil perbandingan model dan tuning
+
+Pada bagian 10, setiap model dilatih bergantian pada bagian latih dari tiga fold `GroupKFold` yang sama, dengan `adopter_id` sebagai grup. Tabel memuat rata-rata skor pada bagian validasi dari ketiga fold. MAE dan RMSE yang lebih rendah serta R² yang lebih tinggi menunjukkan prediksi yang lebih dekat dengan skor acuan.
 
 | Model | MAE ↓ | RMSE ↓ | R² ↑ |
 | --- | ---: | ---: | ---: |
@@ -74,11 +80,13 @@ Semua konfigurasi memakai tiga fold `GroupKFold` yang sama, dengan `adopter_id` 
 
 XGBoost memperoleh MAE terendah pada perbandingan awal. Optuna kemudian menjalankan **25 trial** untuk meminimalkan MAE validasi. Konfigurasi terbaik menggunakan `n_estimators=400`, `max_depth=4`, `learning_rate=0.231913`, `subsample=0.921348`, dan `colsample_bytree=0.814737`. Setelah tuning, MAE turun sekitar **32%**, RMSE turun sekitar **33%**, dan R² naik dari **0,9333** ke **0,9698**. Tim memilih konfigurasi ini berdasarkan MAE validasi terendah.
 
-> **Placeholder foto 2** · Output perbandingan model dan tuning Optuna di notebook.
+> **Placeholder grafik 2** · Perbandingan MAE, RMSE, dan R² validasi untuk keempat konfigurasi pada tabel. File `docs/images/perbandingan-model.png`.
 
-## Hasil pada data uji terpisah
+<!-- ![Perbandingan metrik validasi empat konfigurasi model](docs/images/perbandingan-model.png) -->
 
-Model akhir dilatih menggunakan **7.303 pasangan latih setelah oversampling**, lalu dievaluasi pada **1.440 pasangan** dari **20 adopter uji** yang disisihkan.
+### 5. Training final dan evaluasi pada data uji
+
+Pada bagian 11, pipeline XGBoost hasil tuning dilatih ulang pada seluruh **7.303 pasangan latih setelah oversampling**, lalu digunakan untuk memprediksi skor **1.440 pasangan** dari **20 adopter uji** yang disisihkan. Notebook mengukur selisih skor prediksi terhadap skor acuan dan membandingkan daftar tiga kandidat teratas untuk setiap adopter uji.
 
 | Metrik | Hasil |
 | --- | ---: |
@@ -91,7 +99,9 @@ Kesamaan Top 3 dihitung per adopter sebagai jumlah kucing yang muncul di kedua d
 
 Evaluasi mengukur kemampuan model mengikuti skor acuan. Kecocokan berdasarkan hasil adopsi nyata belum divalidasi. Data latih dan uji juga memakai katalog yang sama, sehingga kemampuan model pada kucing baru belum diukur.
 
-> **Placeholder foto 3** · Output evaluasi data uji dan hasil kesamaan kandidat Top 3 dari notebook.
+> **Placeholder grafik 3** · Ringkasan MAE, RMSE, R², dan kesamaan Top 3 pada data uji, dengan panel atau label terpisah untuk tiap metrik. File `docs/images/evaluasi-data-uji.png`.
+
+<!-- ![Hasil evaluasi XGBoost Optuna pada data uji](docs/images/evaluasi-data-uji.png) -->
 
 ## Fitur generatif dan penanganan kegagalan
 
