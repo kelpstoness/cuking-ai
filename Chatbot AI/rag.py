@@ -3,6 +3,7 @@ import json
 import logging
 import math
 import os
+import time
 from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import NamedTemporaryFile
@@ -10,6 +11,8 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 import httpx
+from google import genai
+from google.genai import errors as gemini_errors
 from openai import APIError, APITimeoutError, OpenAI
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
@@ -21,6 +24,9 @@ Text = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Category = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 VECTOR_DIMENSIONS = 768
+RETRYABLE_STATUS = {429, 500, 502, 503, 504}
+GEMINI_MAX_ATTEMPTS = 3
+GEMINI_BACKOFF_SECONDS = (0.8, 1.6)
 NO_CONTEXT = "Informasinya belum tersedia. Kamu bisa menghubungi pengelola Bilik Kucing lewat WhatsApp di 0896-3841-2257: https://wa.me/6289638412257"
 OUT_OF_SCOPE = "Aku bisa bantu soal Bilik Kucing, seperti adopsi atau reservasi kunjungan. Ada yang ingin kamu tanyakan tentang itu?"
 
@@ -84,12 +90,17 @@ class ChatResult(GeneratedAnswer):
     predicted_intent: str | None = None
 
 
-class OpenAIProvider:
+class DeepSeekProvider:
     def __init__(self, settings, client=None):
         self.settings = settings
         self.client = client
-        if self.client is None and settings.api_key:
-            self.client = OpenAI(api_key=settings.api_key, timeout=settings.request_timeout, max_retries=2)
+        if self.client is None and getattr(settings, "api_key", ""):
+            self.client = OpenAI(
+                api_key=settings.api_key,
+                base_url=getattr(settings, "deepseek_base_url", "https://api.deepseek.com"),
+                timeout=getattr(settings, "request_timeout", 12.0),
+                max_retries=2,
+            )
 
     def close(self):
         if self.client is not None:
@@ -100,39 +111,15 @@ class OpenAIProvider:
         try:
             return operation(**kwargs)
         except (APITimeoutError, httpx.TimeoutException, TimeoutError) as exc:
-            raise AiTimeout("Permintaan OpenAI melewati batas waktu.") from exc
+            raise AiTimeout("Permintaan DeepSeek melewati batas waktu.") from exc
         except (APIError, httpx.HTTPError, ValueError) as exc:
             status = getattr(exc, "status_code", None) or type(exc).__name__
-            logger.warning("Permintaan OpenAI gagal (%s).", status)
-            raise AiUnavailable(f"Permintaan OpenAI gagal ({status}).") from exc
-
-    def _embed(self, text):
-        if self.client is None:
-            raise AiUnavailable("OPENAI_API_KEY belum diisi.")
-        result = self._call(
-            self.client.embeddings.create,
-            model=self.settings.embedding_model,
-            input=text,
-            dimensions=VECTOR_DIMENSIONS,
-            encoding_format="float",
-        )
-        try:
-            vector = result.data[0].embedding
-            if len(vector) != VECTOR_DIMENSIONS or not all(math.isfinite(value) for value in vector) or not any(vector):
-                raise ValueError("Dimensi atau isi vektor tidak valid.")
-            return vector
-        except (AttributeError, IndexError, TypeError, ValueError) as exc:
-            raise AiUnavailable("OpenAI tidak mengembalikan vektor yang valid.") from exc
-
-    def embed_document(self, title, content):
-        return self._embed(f"title: {title} | text: {content}")
-
-    def embed_query(self, message):
-        return self._embed(f"task: question answering | query: {message}")
+            logger.warning("Permintaan DeepSeek gagal (%s).", status)
+            raise AiUnavailable(f"Permintaan DeepSeek gagal ({status}).") from exc
 
     def generate(self, instructions, data, schema):
         if self.client is None:
-            raise AiUnavailable("OPENAI_API_KEY belum diisi.")
+            raise AiUnavailable("DEEPSEEK_API_KEY belum diisi.")
         result = self._call(
             self.client.responses.parse,
             model=self.settings.model,
@@ -144,8 +131,168 @@ class OpenAIProvider:
             store=False,
         )
         if result.status != "completed" or not isinstance(result.output_parsed, schema):
-            raise AiUnavailable("OpenAI tidak mengembalikan respons yang valid.")
+            raise AiUnavailable("DeepSeek tidak mengembalikan respons yang valid.")
         return result.output_parsed
+
+
+class GeminiProvider:
+    def __init__(self, settings, client=None):
+        self.settings = settings
+        self.client = client
+        self.fallback_models = tuple(getattr(settings, "gemini_fallback_models", ()) or ())
+        self.request_timeout = getattr(settings, "request_timeout", 12.0)
+        if self.client is None and getattr(settings, "gemini_api_key", ""):
+            self.client = genai.Client(
+                api_key=settings.gemini_api_key,
+                vertexai=False,
+                http_options={
+                    "api_version": "v1beta",
+                    "timeout": int(self.request_timeout * 1000),
+                    "retry_options": {"attempts": 1},
+                },
+            )
+
+    @property
+    def models(self):
+        if self.client is None:
+            raise AiUnavailable("GEMINI_API_KEY belum diisi.")
+        return self.client.models
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+
+    @staticmethod
+    def _is_timeout(exc):
+        timeout_types = (TimeoutError, httpx.TimeoutException)
+        api_timeout = getattr(gemini_errors, "APITimeoutError", None)
+        if api_timeout is not None:
+            timeout_types += (api_timeout,)
+        return isinstance(exc, timeout_types)
+
+    @classmethod
+    def _is_retryable(cls, exc):
+        if cls._is_timeout(exc):
+            return True
+        code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+        return code in RETRYABLE_STATUS
+
+    @classmethod
+    def _failure(cls, exc):
+        if cls._is_timeout(exc):
+            return AiTimeout("Permintaan Gemini melewati batas waktu.")
+        if isinstance(exc, (gemini_errors.APIError, httpx.HTTPError, ValueError)):
+            status = getattr(exc, "code", None) or type(exc).__name__
+            logger.warning("Permintaan Gemini gagal (%s).", status)
+            return AiUnavailable(f"Permintaan Gemini gagal ({status}).")
+        return None
+
+    def _call_with_retries(self, operation, models):
+        model_list = [model for model in dict.fromkeys(models) if model]
+        last_error = None
+        for attempt in range(GEMINI_MAX_ATTEMPTS):
+            retryable_seen = False
+            for model in model_list:
+                try:
+                    return operation(model)
+                except Exception as exc:
+                    failure = self._failure(exc)
+                    if failure is None:
+                        raise
+                    last_error = exc
+                    code = getattr(exc, "code", None)
+                    if self._is_retryable(exc):
+                        retryable_seen = True
+                        logger.info(
+                            "Gemini gagal pada %s (%s), mencoba lagi.", model, code or type(exc).__name__
+                        )
+                        continue
+                    if code == 404:
+                        logger.info("Model Gemini %s tidak tersedia, mencoba model lain.", model)
+                        continue
+                    raise failure from exc
+            if not retryable_seen or attempt + 1 >= GEMINI_MAX_ATTEMPTS:
+                break
+            time.sleep(GEMINI_BACKOFF_SECONDS[min(attempt, len(GEMINI_BACKOFF_SECONDS) - 1)])
+        if last_error is None:
+            raise AiUnavailable("Permintaan Gemini gagal.")
+        raise self._failure(last_error) from last_error
+
+    def _embed(self, text):
+        result = self._call_with_retries(
+            lambda model: self.models.embed_content(
+                model=model,
+                contents=text,
+                config={"output_dimensionality": VECTOR_DIMENSIONS},
+            ),
+            [self.settings.embedding_model],
+        )
+        try:
+            vector = result.embeddings[0].values
+            if len(vector) != VECTOR_DIMENSIONS or not all(math.isfinite(value) for value in vector) or not any(vector):
+                raise ValueError("Dimensi atau isi vektor tidak valid.")
+            return vector
+        except (AttributeError, IndexError, TypeError, ValueError) as exc:
+            raise AiUnavailable("Gemini tidak mengembalikan vektor yang valid.") from exc
+
+    def embed_document(self, title, content):
+        return self._embed(f"title: {title} | text: {content}")
+
+    def embed_query(self, message):
+        return self._embed(f"task: question answering | query: {message}")
+
+    def generate(self, instructions, data, schema):
+        config = {
+            "system_instruction": instructions,
+            "response_mime_type": "application/json",
+            "response_json_schema": schema.model_json_schema(),
+            "max_output_tokens": 1024,
+        }
+        result = self._call_with_retries(
+            lambda model: self.models.generate_content(
+                model=model,
+                contents=json.dumps(data, ensure_ascii=False),
+                config=config,
+            ),
+            [getattr(self.settings, "gemini_model", "gemini-3.5-flash-lite"), *self.fallback_models],
+        )
+        try:
+            return schema.model_validate_json(result.text)
+        except (AttributeError, TypeError, ValueError) as exc:
+            raise AiUnavailable("Gemini tidak mengembalikan respons yang valid.") from exc
+
+
+class FallbackProvider:
+    def __init__(self, primary, fallback):
+        self.primary = primary
+        self.fallback = fallback
+
+    def generate(self, instructions, data, schema):
+        if self.primary is not None:
+            try:
+                return self.primary.generate(instructions, data, schema)
+            except (AiUnavailable, AiTimeout) as exc:
+                logger.warning("Model utama gagal (%s), memakai Gemini.", type(exc).__name__)
+        if self.fallback is None:
+            raise AiUnavailable("Layanan AI belum dikonfigurasi.")
+        return self.fallback.generate(instructions, data, schema)
+
+    def _embedding_provider(self):
+        if self.fallback is None:
+            raise AiUnavailable("GEMINI_API_KEY belum diisi untuk embedding.")
+        return self.fallback
+
+    def embed_document(self, title, content):
+        return self._embedding_provider().embed_document(title, content)
+
+    def embed_query(self, message):
+        return self._embedding_provider().embed_query(message)
+
+    def close(self):
+        if self.primary is not None:
+            self.primary.close()
+        if self.fallback is not None:
+            self.fallback.close()
 
 
 class VectorIndex:
