@@ -23,16 +23,13 @@ def _positive_seconds(name: str, default: float) -> float:
 
 @dataclass(frozen=True)
 class Settings:
-    api_key: str
-    model: str
+    openai_api_key: str
+    openai_model: str
     embedding_model: str
+    openai_base_url: str
     gemini_api_key: str
     gemini_model: str
     gemini_fallback_models: tuple[str, ...]
-    deepseek_base_url: str
-    openai_api_key: str
-    openai_model: str
-    openai_base_url: str
     inbound_token: str
     source: str
     backend_url: str
@@ -59,14 +56,10 @@ class Settings:
             raise ValueError("CHATBOT_RECONCILE_ON_STARTUP harus true atau false.")
 
         timeout = _positive_seconds("CHATBOT_CHAT_TIMEOUT", 30.0)
-        request_timeout = _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0)
+        request_timeout = _positive_seconds("OPENAI_REQUEST_TIMEOUT", _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0))
         fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "")
         gemini_fallback_models = tuple(
             dict.fromkeys(model.strip() for model in fallback_raw.split(",") if model.strip())
-        )
-        deepseek_base_url = (
-            os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip().rstrip("/")
-            or "https://api.deepseek.com"
         )
         openai_base_url = (
             os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
@@ -75,16 +68,13 @@ class Settings:
 
         data_dir = Path(os.getenv("CHATBOT_DATA_DIR") or ROOT)
         settings = cls(
-            api_key=os.getenv("DEEPSEEK_API_KEY", "").strip(),
-            model=os.getenv("DEEPSEEK_MODEL", "deepseek-flash").strip(),
-            embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2").strip(),
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip(),
+            embedding_model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small").strip(),
+            openai_base_url=openai_base_url,
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
             gemini_fallback_models=gemini_fallback_models,
-            deepseek_base_url=deepseek_base_url,
-            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
-            openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip(),
-            openai_base_url=openai_base_url,
             inbound_token=os.getenv("CHATBOT_INBOUND_TOKEN", "").strip(),
             source=source,
             backend_url=os.getenv("CHATBOT_BACKEND_URL", "").strip().rstrip("/"),
@@ -97,11 +87,12 @@ class Settings:
             reconcile_on_startup=reconcile_value == "true",
         )
 
-        # Memeriksa konfigurasi Supabase, Gemini, dan Express sebelum aplikasi dimulai.
+        # Memeriksa konfigurasi Supabase, OpenAI, Gemini, dan Express sebelum aplikasi dimulai.
         required = {
+            "OPENAI_API_KEY": settings.openai_api_key,
+            "GEMINI_API_KEY": settings.gemini_api_key,
             "SUPABASE_URL": settings.supabase_url,
             "SUPABASE_SECRET_KEY": settings.supabase_secret_key,
-            "GEMINI_API_KEY": settings.gemini_api_key,
         }
         if source == "backend":
             required.update({

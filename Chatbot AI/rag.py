@@ -90,51 +90,6 @@ class ChatResult(GeneratedAnswer):
     predicted_intent: str | None = None
 
 
-class DeepSeekProvider:
-    def __init__(self, settings, client=None):
-        self.settings = settings
-        self.client = client
-        if self.client is None and getattr(settings, "api_key", ""):
-            self.client = OpenAI(
-                api_key=settings.api_key,
-                base_url=getattr(settings, "deepseek_base_url", "https://api.deepseek.com"),
-                timeout=getattr(settings, "request_timeout", 12.0),
-                max_retries=2,
-            )
-
-    def close(self):
-        if self.client is not None:
-            self.client.close()
-
-    def _call(self, operation, **kwargs):
-        # Menerjemahkan kegagalan SDK ke status yang dikenali API chatbot.
-        try:
-            return operation(**kwargs)
-        except (APITimeoutError, httpx.TimeoutException, TimeoutError) as exc:
-            raise AiTimeout("Permintaan DeepSeek melewati batas waktu.") from exc
-        except (APIError, httpx.HTTPError, ValueError) as exc:
-            status = getattr(exc, "status_code", None) or type(exc).__name__
-            logger.warning("Permintaan DeepSeek gagal (%s).", status)
-            raise AiUnavailable(f"Permintaan DeepSeek gagal ({status}).") from exc
-
-    def generate(self, instructions, data, schema):
-        if self.client is None:
-            raise AiUnavailable("DEEPSEEK_API_KEY belum diisi.")
-        result = self._call(
-            self.client.responses.parse,
-            model=self.settings.model,
-            instructions=instructions,
-            input=json.dumps(data, ensure_ascii=False),
-            text_format=schema,
-            reasoning={"effort": "none"},
-            max_output_tokens=1024,
-            store=False,
-        )
-        if result.status != "completed" or not isinstance(result.output_parsed, schema):
-            raise AiUnavailable("DeepSeek tidak mengembalikan respons yang valid.")
-        return result.output_parsed
-
-
 class OpenAIProvider:
     def __init__(self, settings, client=None):
         self.settings = settings
@@ -160,6 +115,30 @@ class OpenAIProvider:
             status = getattr(exc, "status_code", None) or type(exc).__name__
             logger.warning("Permintaan OpenAI gagal (%s).", status)
             raise AiUnavailable(f"Permintaan OpenAI gagal ({status}).") from exc
+
+    def _embed(self, text):
+        if self.client is None:
+            raise AiUnavailable("OPENAI_API_KEY belum diisi.")
+        result = self._call(
+            self.client.embeddings.create,
+            model=self.settings.embedding_model,
+            input=text,
+            dimensions=VECTOR_DIMENSIONS,
+            encoding_format="float",
+        )
+        try:
+            vector = result.data[0].embedding
+            if len(vector) != VECTOR_DIMENSIONS or not all(math.isfinite(value) for value in vector) or not any(vector):
+                raise ValueError("Dimensi atau isi vektor tidak valid.")
+            return vector
+        except (AttributeError, IndexError, TypeError, ValueError) as exc:
+            raise AiUnavailable("OpenAI tidak mengembalikan vektor yang valid.") from exc
+
+    def embed_document(self, title, content):
+        return self._embed(f"title: {title} | text: {content}")
+
+    def embed_query(self, message):
+        return self._embed(f"task: question answering | query: {message}")
 
     def generate(self, instructions, data, schema):
         if self.client is None:
@@ -322,9 +301,9 @@ class FallbackProvider:
         return self.fallback.generate(instructions, data, schema)
 
     def _embedding_provider(self):
-        if self.fallback is None:
-            raise AiUnavailable("GEMINI_API_KEY belum diisi untuk embedding.")
-        return self.fallback
+        if self.primary is None or not hasattr(self.primary, "embed_query"):
+            raise AiUnavailable("Penyedia embedding belum dikonfigurasi.")
+        return self.primary
 
     def embed_document(self, title, content):
         return self._embedding_provider().embed_document(title, content)
