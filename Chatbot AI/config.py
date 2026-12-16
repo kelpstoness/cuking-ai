@@ -30,6 +30,9 @@ class Settings:
     gemini_model: str
     gemini_fallback_models: tuple[str, ...]
     deepseek_base_url: str
+    openai_api_key: str
+    openai_model: str
+    openai_base_url: str
     inbound_token: str
     source: str
     backend_url: str
@@ -65,6 +68,10 @@ class Settings:
             os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com").strip().rstrip("/")
             or "https://api.deepseek.com"
         )
+        openai_base_url = (
+            os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/")
+            or "https://api.openai.com/v1"
+        )
 
         data_dir = Path(os.getenv("CHATBOT_DATA_DIR") or ROOT)
         settings = cls(
@@ -75,6 +82,9 @@ class Settings:
             gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
             gemini_fallback_models=gemini_fallback_models,
             deepseek_base_url=deepseek_base_url,
+            openai_api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+            openai_model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip(),
+            openai_base_url=openai_base_url,
             inbound_token=os.getenv("CHATBOT_INBOUND_TOKEN", "").strip(),
             source=source,
             backend_url=os.getenv("CHATBOT_BACKEND_URL", "").strip().rstrip("/"),
