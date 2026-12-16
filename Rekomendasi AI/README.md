@@ -14,7 +14,7 @@ Calon adopter perlu membandingkan banyak profil kucing untuk menemukan kandidat 
 
 **Notebook eksperimen utama** `Notebook_Rekomendasi_Kucing_Oversampling_(Utama)_Gen_AI.ipynb`. Bagian yang dirujuk adalah **4. Membentuk Pasangan dan Membagi Data**, **9. Menyiapkan Training dan Oversampling**, **10. Membandingkan Model dan Tuning XGBoost**, serta **11. Training Final dan Evaluasi Test**.
 
-> **Placeholder tautan notebook** · Tambahkan tautan Git atau Colab yang bisa diakses penilai.
+[Buka notebook eksperimen utama](notebooks/Notebook_Rekomendasi_Kucing_Oversampling_%28Utama%29_Gen_AI.ipynb)
 
 ## Sumber data dan teknologi
 
