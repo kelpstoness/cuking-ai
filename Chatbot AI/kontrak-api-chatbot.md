@@ -171,7 +171,7 @@ Format respons error
 |---|---|---|
 | `401` | `UNAUTHORIZED` | Token hilang atau salah. |
 | `422` | `VALIDATION_ERROR` | Request chat atau event tidak valid. |
-| `503` | `AI_UNAVAILABLE` | Chat tidak dapat diproses, misalnya karena kegagalan Gemini, permintaan ke Supabase, atau rujukan jawaban yang tidak valid. |
+| `503` | `AI_UNAVAILABLE` | Chat tidak dapat diproses, misalnya karena kegagalan OpenAI, permintaan ke Supabase, atau rujukan jawaban yang tidak valid. |
 | `504` | `AI_TIMEOUT` | Proses menjawab melewati batas waktu. |
 | `503` | `KNOWLEDGE_SYNC_FAILED` | Proses sinkronisasi webhook gagal. |
 | `503` | `KNOWLEDGE_SYNC_UNAVAILABLE` | Sinkronisasi knowledge belum tersedia, misalnya saat mode dummy. |

@@ -105,10 +105,10 @@ class WebsiteBackend:
 
 
 class KnowledgeSync:
-    def __init__(self, backend, index, gemini):
+    def __init__(self, backend, index, ai_provider):
         self.backend = backend
         self.index = index
-        self.gemini = gemini
+        self.ai_provider = ai_provider
         self.sync_lock = Lock()
 
     def apply_event(self, event, knowledge_id):
@@ -194,6 +194,6 @@ class KnowledgeSync:
         if metadata and metadata["revision"] == revision and metadata["category"] == entry.category:
             return "unchanged"
 
-        vector = self.gemini.embed_document(entry.title, entry.content)
+        vector = self.ai_provider.embed_document(entry.title, entry.content)
         self.index.upsert(index_id, entry, vector, revision)
         return "indexed"

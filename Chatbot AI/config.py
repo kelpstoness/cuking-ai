@@ -35,7 +35,6 @@ class Settings:
     vector_path: Path = ROOT / "vectordb"
     timeout: float = 30.0
     request_timeout: float = 12.0
-    fallback_models: tuple[str, ...] = ()
     reconcile_on_startup: bool = True
 
     @classmethod
@@ -53,17 +52,13 @@ class Settings:
             raise ValueError("CHATBOT_RECONCILE_ON_STARTUP harus true atau false.")
 
         timeout = _positive_seconds("CHATBOT_CHAT_TIMEOUT", 30.0)
-        request_timeout = _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0)
-        fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "")
-        fallback_models = tuple(
-            dict.fromkeys(model.strip() for model in fallback_raw.split(",") if model.strip())
-        )
+        request_timeout = _positive_seconds("OPENAI_REQUEST_TIMEOUT", 12.0)
 
         data_dir = Path(os.getenv("CHATBOT_DATA_DIR") or ROOT)
         settings = cls(
-            api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip(),
-            embedding_model=os.getenv("GEMINI_EMBEDDING_MODEL", "gemini-embedding-2").strip(),
+            api_key=os.getenv("OPENAI_API_KEY", "").strip(),
+            model=os.getenv("OPENAI_MODEL", "gpt-5.4-mini").strip(),
+            embedding_model=os.getenv("OPENAI_EMBEDDING_MODEL", "text-embedding-3-small").strip(),
             inbound_token=os.getenv("CHATBOT_INBOUND_TOKEN", "").strip(),
             source=source,
             backend_url=os.getenv("CHATBOT_BACKEND_URL", "").strip().rstrip("/"),
@@ -73,7 +68,6 @@ class Settings:
             vector_path=data_dir / "vectordb",
             timeout=timeout,
             request_timeout=request_timeout,
-            fallback_models=fallback_models,
             reconcile_on_startup=reconcile_value == "true",
         )
 
@@ -84,7 +78,7 @@ class Settings:
         }
         if source == "backend":
             required.update({
-                "GEMINI_API_KEY": settings.api_key,
+                "OPENAI_API_KEY": settings.api_key,
                 "CHATBOT_BACKEND_URL": settings.backend_url,
                 "CHATBOT_BACKEND_TOKEN": settings.backend_token,
                 "CHATBOT_INBOUND_TOKEN": settings.inbound_token,
