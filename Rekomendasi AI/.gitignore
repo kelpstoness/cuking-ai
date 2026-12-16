@@ -1,0 +1,9 @@
+# Konfigurasi lokal dan secret
+.env
+.env.*
+!.env.example
+
+# Virtual environment dan cache Python
+.venv/
+__pycache__/
+*.pyc
