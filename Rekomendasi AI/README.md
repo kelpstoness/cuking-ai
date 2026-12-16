@@ -1,9 +1,3 @@
----
-title: Rekomendasi Kucing
-sdk: docker
-app_port: 7860
----
-
 # Sistem Rekomendasi Adopsi Bilik Kucing
 
 ## Masalah yang diselesaikan
