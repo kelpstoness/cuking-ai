@@ -43,13 +43,13 @@ class FallbackProviderTests(unittest.TestCase):
         self.assertEqual(primary.generate_calls, 1)
         self.assertEqual(fallback.generate_calls, 1)
 
-    def test_embeddings_use_fallback_provider(self):
+    def test_embeddings_use_primary_provider(self):
         primary, fallback = StubProvider(), StubProvider()
         provider = FallbackProvider(primary, fallback)
         provider.embed_query("halo")
         provider.embed_document("Judul", "Isi")
-        self.assertEqual(primary.embed_calls, 0)
-        self.assertEqual(fallback.embed_calls, 2)
+        self.assertEqual(primary.embed_calls, 2)
+        self.assertEqual(fallback.embed_calls, 0)
 
     def test_close_closes_both_providers(self):
         primary, fallback = StubProvider(), StubProvider()

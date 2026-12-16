@@ -12,6 +12,7 @@ class OpenAIProviderTests(unittest.TestCase):
     def provider(self, handler):
         settings = SimpleNamespace(
             openai_model="gpt-5.4-mini",
+            embedding_model="text-embedding-3-small",
             openai_api_key="test-key",
             openai_base_url="https://api.openai.com/v1",
             request_timeout=12.0,
@@ -24,6 +25,24 @@ class OpenAIProviderTests(unittest.TestCase):
         )
         self.addCleanup(client.close)
         return OpenAIProvider(settings, client=client)
+
+    def test_document_and_query_embeddings_request_768_dimensions(self):
+        inputs = []
+
+        def handle(request):
+            self.assertEqual(request.url.path, "/v1/embeddings")
+            payload = json.loads(request.content)
+            self.assertEqual(payload["model"], "text-embedding-3-small")
+            self.assertEqual(payload["dimensions"], 768)
+            inputs.append(payload["input"])
+            return httpx.Response(200, json={"data": [
+                {"index": 0, "object": "embedding", "embedding": [0.1] * 768}
+            ]})
+
+        provider = self.provider(handle)
+        self.assertEqual(len(provider.embed_document("Menu", "Kopi")), 768)
+        self.assertEqual(len(provider.embed_query("Harga kopi?")), 768)
+        self.assertEqual(inputs, ["title: Menu | text: Kopi", "task: question answering | query: Harga kopi?"])
 
     def test_generation_parses_answer_schema(self):
         def handle(request):

@@ -19,7 +19,6 @@ from rag import (
     AiUnavailable,
     Chatbot,
     ChatResult,
-    DeepSeekProvider,
     FallbackProvider,
     GeminiProvider,
     OpenAIProvider,
@@ -65,24 +64,14 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
         service.state.settings = config
         service.state.chatbot = chatbot
         service.state.knowledge_sync = knowledge_sync
-        ai_provider = gemini = deepseek = openai_provider = backend = index = None
+        ai_provider = gemini = openai_provider = backend = index = None
 
         try:
             needs_sync = knowledge_sync is None and config.source == "backend"
             if chatbot is None or needs_sync:
+                openai_provider = OpenAIProvider(config)
                 gemini = GeminiProvider(config)
-                deepseek = DeepSeekProvider(config) if getattr(config, "api_key", "") else None
-                openai_provider = OpenAIProvider(config) if getattr(config, "openai_api_key", "") else None
-                if deepseek is None:
-                    if openai_provider is not None:
-                        logger.warning("DEEPSEEK_API_KEY belum diisi; memakai OpenAI sebagai penyedia utama.")
-                    else:
-                        logger.warning("DEEPSEEK_API_KEY dan OPENAI_API_KEY belum diisi; memakai Gemini untuk jawaban.")
-                primary_providers = [provider for provider in (deepseek, openai_provider) if provider is not None]
-                chain = gemini
-                for provider in reversed(primary_providers):
-                    chain = FallbackProvider(provider, chain)
-                ai_provider = chain
+                ai_provider = FallbackProvider(openai_provider, gemini)
                 index = VectorIndex(config)
 
             if chatbot is None:
@@ -116,8 +105,6 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
             else:
                 if gemini is not None:
                     gemini.close()
-                if deepseek is not None:
-                    deepseek.close()
                 if openai_provider is not None:
                     openai_provider.close()
 
