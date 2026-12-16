@@ -14,7 +14,16 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
 from config import Settings
 from intent import IntentClassifier, load_intent_classifier
 from knowledge_sync import KnowledgeSync, WebsiteBackend
-from rag import AiTimeout, AiUnavailable, Chatbot, ChatResult, OpenAIProvider, VectorIndex
+from rag import (
+    AiTimeout,
+    AiUnavailable,
+    Chatbot,
+    ChatResult,
+    DeepSeekProvider,
+    FallbackProvider,
+    GeminiProvider,
+    VectorIndex,
+)
 
 
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
@@ -55,12 +64,16 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
         service.state.settings = config
         service.state.chatbot = chatbot
         service.state.knowledge_sync = knowledge_sync
-        ai_provider = backend = index = None
+        ai_provider = gemini = deepseek = backend = index = None
 
         try:
             needs_sync = knowledge_sync is None and config.source == "backend"
             if chatbot is None or needs_sync:
-                ai_provider = OpenAIProvider(config)
+                gemini = GeminiProvider(config)
+                deepseek = DeepSeekProvider(config) if getattr(config, "api_key", "") else None
+                if deepseek is None:
+                    logger.warning("DEEPSEEK_API_KEY belum diisi; memakai Gemini untuk jawaban.")
+                ai_provider = FallbackProvider(deepseek, gemini)
                 index = VectorIndex(config)
 
             if chatbot is None:
@@ -91,6 +104,11 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
                 backend.close()
             if ai_provider is not None:
                 ai_provider.close()
+            else:
+                if gemini is not None:
+                    gemini.close()
+                if deepseek is not None:
+                    deepseek.close()
 
     service = FastAPI(title="Chatbot Rekom Bilik Kucing", lifespan=lifespan)
 
