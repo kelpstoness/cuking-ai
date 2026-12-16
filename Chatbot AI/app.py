@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
 from config import Settings
 from intent import IntentClassifier, load_intent_classifier
 from knowledge_sync import KnowledgeSync, WebsiteBackend
-from rag import AiTimeout, AiUnavailable, Chatbot, ChatResult, Gemini, VectorIndex
+from rag import AiTimeout, AiUnavailable, Chatbot, ChatResult, OpenAIProvider, VectorIndex
 
 
 logger = logging.getLogger("uvicorn.error").getChild(__name__)
@@ -55,21 +55,21 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
         service.state.settings = config
         service.state.chatbot = chatbot
         service.state.knowledge_sync = knowledge_sync
-        gemini = backend = index = None
+        ai_provider = backend = index = None
 
         try:
             needs_sync = knowledge_sync is None and config.source == "backend"
             if chatbot is None or needs_sync:
-                gemini = Gemini(config)
+                ai_provider = OpenAIProvider(config)
                 index = VectorIndex(config)
 
             if chatbot is None:
                 classifier = classify_intent if classify_intent is not None else load_intent_classifier()
-                service.state.chatbot = Chatbot(gemini, index, classify_intent=classifier)
+                service.state.chatbot = Chatbot(ai_provider, index, classify_intent=classifier)
 
             if needs_sync:
                 backend = WebsiteBackend(config.backend_url, config.backend_token)
-                service.state.knowledge_sync = KnowledgeSync(backend, index, gemini)
+                service.state.knowledge_sync = KnowledgeSync(backend, index, ai_provider)
 
                 # Menjalankan sinkronisasi penuh jika diaktifkan.
                 if config.reconcile_on_startup:
@@ -89,8 +89,8 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
                 index.close()
             if backend is not None:
                 backend.close()
-            if gemini is not None:
-                gemini.close()
+            if ai_provider is not None:
+                ai_provider.close()
 
     service = FastAPI(title="Chatbot Rekom Bilik Kucing", lifespan=lifespan)
 

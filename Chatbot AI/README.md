@@ -6,7 +6,7 @@ app_port: 8000
 
 # Chatbot Rekom Bilik Kucing
 
-FastAPI membaca dokumen dari Express dan menyimpan teks beserta embedding 768 dimensi di Supabase PostgreSQL dengan pgvector. Gemini membuat embedding dan menyusun jawaban. `POST /events` menerapkan perubahan dokumen ke indeks yang dipakai `POST /chat`.
+FastAPI membaca dokumen dari Express dan menyimpan teks beserta embedding 768 dimensi di Supabase PostgreSQL dengan pgvector. OpenAI memakai `text-embedding-3-small` untuk embedding serta `gpt-5.4-mini` untuk mengecek cakupan dan menyusun jawaban. `POST /events` menerapkan perubahan dokumen ke indeks yang dipakai `POST /chat`.
 
 ## Setup Supabase
 
@@ -25,15 +25,29 @@ Salin [`.env.example`](.env.example) ke `.env` untuk deploy di VPS. Untuk Docker
 | Variable | `CHATBOT_KNOWLEDGE_SOURCE` | `backend` untuk memakai dokumen Express. |
 | Variable | `CHATBOT_BACKEND_URL` | URL dasar Express yang bisa dijangkau oleh FastAPI. |
 | Variable | `CHATBOT_RECONCILE_ON_STARTUP` | `true` untuk penyelarasan penuh, `false` untuk menggunakan indeks Supabase yang sudah ada. Default `true`. |
-| Secret | `GEMINI_API_KEY` | API key Gemini. |
+| Secret | `OPENAI_API_KEY` | API key OpenAI. |
 | Secret | `CHATBOT_BACKEND_TOKEN` | Nilai `RAG_WEBHOOK_SECRET` milik Express. |
 | Secret | `CHATBOT_INBOUND_TOKEN` | Token Bearer yang sama dengan `CHATBOT_INBOUND_TOKEN` di Express. |
-| Variable opsional | `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` | Model generasi dan embedding. Pakai profil embedding yang sama untuk memakai kembali indeks yang sudah diisi. |
-| Variable opsional | `GEMINI_FALLBACK_MODELS` | Daftar model cadangan dipisah koma (contoh `gemini-flash-lite-latest,gemini-2.5-flash`). Dipakai saat model utama gagal atau membalas 503/504. |
-| Variable opsional | `GEMINI_REQUEST_TIMEOUT` | Batas waktu satu panggilan Gemini dalam detik. Default 12. |
+| Variable opsional | `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` | Model generasi dan embedding. Pakai profil embedding yang sama untuk memakai kembali indeks yang sudah diisi. |
+| Variable opsional | `OPENAI_REQUEST_TIMEOUT` | Batas waktu per percobaan API OpenAI dalam detik. Default 12. |
 | Variable opsional | `CHATBOT_CHAT_TIMEOUT` | Batas waktu total satu jawaban chat dalam detik. Default 30. |
 
 Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabel terisi, `false` melewati GET feed lengkap ketika aplikasi restart. `/events` tetap aktif. Kalau ada perubahan yang terlewat saat webhook gagal, aktifkan lagi sinkronisasi penuh untuk menyelaraskan indeks.
+
+## Migrasi embedding dari Gemini
+
+1. Isi `OPENAI_API_KEY` dan set `CHATBOT_RECONCILE_ON_STARTUP=true` sebelum menjalankan versi OpenAI.
+2. Saat startup, chatbot mengambil feed Express dan mengisi profil embedding OpenAI di tabel `chatbot_documents` yang sama. Baris profil Gemini tetap tersimpan. Skema `vector(768)` yang sudah ada bisa langsung dipakai.
+3. Bandingkan jumlah dokumen aktif dari Express dengan jumlah baris profil OpenAI, lalu uji `/chat` sebelum menonaktifkan sinkronisasi startup.
+
+```sql
+select embedding_profile, count(*) as jumlah_dokumen
+from public.chatbot_documents
+where knowledge_source = 'backend'
+group by embedding_profile;
+```
+
+Untuk rollback ke Gemini, gunakan versi kode dan konfigurasi Gemini sebelumnya, lalu jalankan sinkronisasi penuh agar profil lama menangkap perubahan yang terjadi selama versi OpenAI aktif.
 
 ## Deploy
 
@@ -43,14 +57,14 @@ Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabe
 
 Di kedua target, `/data/vectordb` menyimpan snapshot JSON yang diekspor dari Supabase. Volume `/data` di Compose mempertahankan snapshot di VPS. Dokumen dan embedding tetap berada di Supabase saat container restart.
 
-## Model intent dan ketahanan Gemini
+## Model intent dan batas waktu
 
-Build Docker menyertakan [`intent_model/bilik_intent_pipeline.joblib`](intent_model/bilik_intent_pipeline.joblib), yang dimuat oleh `intent.py`. Setelah cek cakupan, model intent memilih filter awal. Kalau filter tidak tersedia, pencarian mencakup semua kategori. Kalau pencarian terfilter kosong atau Gemini menjawab `no_context`, chatbot mencoba satu kali lagi di semua kategori dengan embedding pertanyaan yang sama.
+Build Docker menyertakan [`intent_model/bilik_intent_pipeline.joblib`](intent_model/bilik_intent_pipeline.joblib), yang dimuat oleh `intent.py`. Setelah cek cakupan, model intent memilih filter awal. Kalau filter tidak tersedia, pencarian mencakup semua kategori. Kalau pencarian terfilter kosong atau model menjawab `no_context`, chatbot mencoba satu kali lagi di semua kategori dengan embedding pertanyaan yang sama.
 
-Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat. Model cadangan di `GEMINI_FALLBACK_MODELS` ikut dicoba pada setiap putaran. Batas waktu per panggilan diatur `GEMINI_REQUEST_TIMEOUT`, sedangkan batas total satu jawaban diatur `CHATBOT_CHAT_TIMEOUT`.
+SDK OpenAI dapat mencoba ulang kegagalan sementara hingga dua kali. Batas waktu per percobaan diatur `OPENAI_REQUEST_TIMEOUT`, sedangkan batas total satu jawaban diatur `CHATBOT_CHAT_TIMEOUT`.
 
 ## Verifikasi
 
-Jalankan `python -m unittest -v test_knowledge_sync` untuk tes lokal menggunakan respons Express dan Supabase tiruan.
+Jalankan `python -m unittest -v` untuk tes lokal menggunakan respons Express dan Supabase tiruan.
 
 Setelah deploy, cek `/health`, lalu uji `/chat` dengan pertanyaan yang punya dokumen di Supabase. Set `RAG_WEBHOOK_URL` di Express ke URL lengkap FastAPI yang berakhir dengan `/events`. Ubah satu dokumen uji melalui Express, lalu cocokkan hasil `/events`, baris Supabase, dan jawaban `/chat`. Detail payload dan status ada di [kontrak API](kontrak-api-chatbot.md).

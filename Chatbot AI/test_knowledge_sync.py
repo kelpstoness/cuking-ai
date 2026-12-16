@@ -17,7 +17,7 @@ from rag import ANSWER_PROMPT, SCOPE_PROMPT, VECTOR_DIMENSIONS, Chatbot, VectorI
 AUTH = {"Authorization": "Bearer token-uji"}
 
 
-class FakeGemini:
+class FakeAIProvider:
     def __init__(self):
         self.document_calls = 0
         self.vector = [1.0] + [0.0] * (VECTOR_DIMENSIONS - 1)
@@ -64,7 +64,7 @@ class KnowledgeSyncTests(unittest.TestCase):
         folder = Path(self.enterContext(TemporaryDirectory()))
         settings = SimpleNamespace(
             source="backend", inbound_token="token-uji", timeout=12,
-            embedding_model="gemini-embedding-2", vector_path=folder,
+            embedding_model="text-embedding-3-small", vector_path=folder,
         )
         supabase_http = self.enterContext(httpx.Client(
             base_url="https://supabase.test",
@@ -74,16 +74,16 @@ class KnowledgeSyncTests(unittest.TestCase):
         ))
         self.index = VectorIndex(settings, client=supabase_http)
 
-        # Menyambungkan API asli ke Express dan Gemini tiruan.
+        # Menyambungkan API asli ke Express dan model OpenAI tiruan.
         backend_http = self.enterContext(httpx.Client(
             base_url="http://express.test",
             headers={"x-rag-webhook-secret": "secret-uji"},
             transport=httpx.MockTransport(self.mock_express),
         ))
         backend = WebsiteBackend("http://express.test", "secret-uji", client=backend_http)
-        self.gemini = FakeGemini()
-        sync = KnowledgeSync(backend, self.index, self.gemini)
-        chatbot = Chatbot(self.gemini, self.index, classify_intent=lambda _: "Aturan Kafe")
+        self.ai_provider = FakeAIProvider()
+        sync = KnowledgeSync(backend, self.index, self.ai_provider)
+        chatbot = Chatbot(self.ai_provider, self.index, classify_intent=lambda _: "Aturan Kafe")
         self.client = self.enterContext(TestClient(create_app(
             settings=settings, chatbot=chatbot, knowledge_sync=sync,
         )))
@@ -115,7 +115,7 @@ class KnowledgeSyncTests(unittest.TestCase):
             body = json.loads(request.content)
             self.assertEqual(body["p_knowledge_source"], "backend")
             self.assertEqual(body["p_embedding_profile"], self.index.profile)
-            self.assertEqual(json.loads(body["p_query_embedding"]), self.gemini.vector)
+            self.assertEqual(json.loads(body["p_query_embedding"]), self.ai_provider.vector)
             self.assertEqual(body["p_match_count"], 5)
             categories = body["p_categories"]
             self.search_filters.append(categories)
@@ -131,7 +131,7 @@ class KnowledgeSyncTests(unittest.TestCase):
             row = json.loads(request.content)
             self.assertEqual(row["knowledge_source"], "backend")
             self.assertEqual(row["embedding_profile"], self.index.profile)
-            self.assertEqual(json.loads(row["embedding"]), self.gemini.vector)
+            self.assertEqual(json.loads(row["embedding"]), self.ai_provider.vector)
             self.rows[row["document_id"]] = row
             return httpx.Response(201)
 
@@ -189,9 +189,9 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.assertEqual(answer["category"], "Aturan Kafe")
 
         # Memastikan revisi yang sama tidak membuat embedding ulang.
-        calls_before_retry = self.gemini.document_calls
+        calls_before_retry = self.ai_provider.document_calls
         self.send_event(update, "unchanged")
-        self.assertEqual(self.gemini.document_calls, calls_before_retry)
+        self.assertEqual(self.ai_provider.document_calls, calls_before_retry)
 
         self.entry.update(is_active=False, updated_at="2026-12-13T10:02:00Z")
         self.send_event(self.event("knowledge.updated"), "deleted")
@@ -225,10 +225,10 @@ class KnowledgeSyncTests(unittest.TestCase):
 
         self.assertEqual(response.status_code, 503, response.text)
         self.assertEqual(response.json()["error"]["code"], "KNOWLEDGE_SYNC_FAILED")
-        self.assertEqual(self.gemini.document_calls, 1)
+        self.assertEqual(self.ai_provider.document_calls, 1)
 
         self.send_event(payload, "unchanged")
-        self.assertEqual(self.gemini.document_calls, 1)
+        self.assertEqual(self.ai_provider.document_calls, 1)
         self.assertTrue(self.index.snapshot_path.is_file())
 
     def test_menu_event_routes_to_its_source_and_chat_uses_fallback(self):
@@ -274,7 +274,7 @@ class StartupSyncTests(unittest.TestCase):
                 sync = Mock()
                 sync.apply_event.return_value = "unchanged"
                 with patch.multiple(
-                    "app", Gemini=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
+                    "app", OpenAIProvider=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
                     KnowledgeSync=Mock(return_value=sync),
                 ):
                     with TestClient(create_app(settings=settings, classify_intent=lambda _: "FAQ & Umum")) as client:
