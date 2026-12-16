@@ -29,6 +29,9 @@ Salin [`.env.example`](.env.example) ke `.env` untuk deploy di VPS. Untuk Docker
 | Secret | `CHATBOT_BACKEND_TOKEN` | Nilai `RAG_WEBHOOK_SECRET` milik Express. |
 | Secret | `CHATBOT_INBOUND_TOKEN` | Token Bearer yang sama dengan `CHATBOT_INBOUND_TOKEN` di Express. |
 | Variable opsional | `GEMINI_MODEL`, `GEMINI_EMBEDDING_MODEL` | Model generasi dan embedding. Pakai profil embedding yang sama untuk memakai kembali indeks yang sudah diisi. |
+| Variable opsional | `GEMINI_FALLBACK_MODELS` | Daftar model cadangan dipisah koma (contoh `gemini-flash-lite-latest,gemini-2.5-flash`). Dipakai saat model utama gagal atau membalas 503/504. |
+| Variable opsional | `GEMINI_REQUEST_TIMEOUT` | Batas waktu satu panggilan Gemini dalam detik. Default 12. |
+| Variable opsional | `CHATBOT_CHAT_TIMEOUT` | Batas waktu total satu jawaban chat dalam detik. Default 30. |
 
 Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabel terisi, `false` melewati GET feed lengkap ketika aplikasi restart. `/events` tetap aktif. Kalau ada perubahan yang terlewat saat webhook gagal, aktifkan lagi sinkronisasi penuh untuk menyelaraskan indeks.
 
@@ -40,9 +43,11 @@ Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabe
 
 Di kedua target, `/data/vectordb` menyimpan snapshot JSON yang diekspor dari Supabase. Volume `/data` di Compose mempertahankan snapshot di VPS. Dokumen dan embedding tetap berada di Supabase saat container restart.
 
-## Model intent
+## Model intent dan ketahanan Gemini
 
 Build Docker menyertakan [`intent_model/bilik_intent_pipeline.joblib`](intent_model/bilik_intent_pipeline.joblib), yang dimuat oleh `intent.py`. Setelah cek cakupan, model intent memilih filter awal. Kalau filter tidak tersedia, pencarian mencakup semua kategori. Kalau pencarian terfilter kosong atau Gemini menjawab `no_context`, chatbot mencoba satu kali lagi di semua kategori dengan embedding pertanyaan yang sama.
+
+Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat. Model cadangan di `GEMINI_FALLBACK_MODELS` ikut dicoba pada setiap putaran. Batas waktu per panggilan diatur `GEMINI_REQUEST_TIMEOUT`, sedangkan batas total satu jawaban diatur `CHATBOT_CHAT_TIMEOUT`.
 
 ## Verifikasi
 
