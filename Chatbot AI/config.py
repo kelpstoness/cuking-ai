@@ -8,6 +8,19 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parent
 
 
+def _positive_seconds(name: str, default: float) -> float:
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} harus berupa angka detik.") from exc
+    if value <= 0:
+        raise ValueError(f"{name} harus lebih dari nol.")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     api_key: str
@@ -20,7 +33,9 @@ class Settings:
     supabase_url: str
     supabase_secret_key: str
     vector_path: Path = ROOT / "vectordb"
-    timeout: float = 12.0
+    timeout: float = 30.0
+    request_timeout: float = 12.0
+    fallback_models: tuple[str, ...] = ()
     reconcile_on_startup: bool = True
 
     @classmethod
@@ -37,6 +52,13 @@ class Settings:
         if reconcile_value not in {"true", "false"}:
             raise ValueError("CHATBOT_RECONCILE_ON_STARTUP harus true atau false.")
 
+        timeout = _positive_seconds("CHATBOT_CHAT_TIMEOUT", 30.0)
+        request_timeout = _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0)
+        fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "")
+        fallback_models = tuple(
+            dict.fromkeys(model.strip() for model in fallback_raw.split(",") if model.strip())
+        )
+
         data_dir = Path(os.getenv("CHATBOT_DATA_DIR") or ROOT)
         settings = cls(
             api_key=os.getenv("GEMINI_API_KEY", "").strip(),
@@ -49,6 +71,9 @@ class Settings:
             supabase_url=os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
             supabase_secret_key=os.getenv("SUPABASE_SECRET_KEY", "").strip(),
             vector_path=data_dir / "vectordb",
+            timeout=timeout,
+            request_timeout=request_timeout,
+            fallback_models=fallback_models,
             reconcile_on_startup=reconcile_value == "true",
         )
 
