@@ -135,6 +135,50 @@ class DeepSeekProvider:
         return result.output_parsed
 
 
+class OpenAIProvider:
+    def __init__(self, settings, client=None):
+        self.settings = settings
+        self.client = client
+        if self.client is None and getattr(settings, "openai_api_key", ""):
+            self.client = OpenAI(
+                api_key=settings.openai_api_key,
+                base_url=getattr(settings, "openai_base_url", "https://api.openai.com/v1"),
+                timeout=getattr(settings, "request_timeout", 12.0),
+                max_retries=2,
+            )
+
+    def close(self):
+        if self.client is not None:
+            self.client.close()
+
+    def _call(self, operation, **kwargs):
+        try:
+            return operation(**kwargs)
+        except (APITimeoutError, httpx.TimeoutException, TimeoutError) as exc:
+            raise AiTimeout("Permintaan OpenAI melewati batas waktu.") from exc
+        except (APIError, httpx.HTTPError, ValueError) as exc:
+            status = getattr(exc, "status_code", None) or type(exc).__name__
+            logger.warning("Permintaan OpenAI gagal (%s).", status)
+            raise AiUnavailable(f"Permintaan OpenAI gagal ({status}).") from exc
+
+    def generate(self, instructions, data, schema):
+        if self.client is None:
+            raise AiUnavailable("OPENAI_API_KEY belum diisi.")
+        result = self._call(
+            self.client.responses.parse,
+            model=self.settings.openai_model,
+            instructions=instructions,
+            input=json.dumps(data, ensure_ascii=False),
+            text_format=schema,
+            reasoning={"effort": "none"},
+            max_output_tokens=1024,
+            store=False,
+        )
+        if result.status != "completed" or not isinstance(result.output_parsed, schema):
+            raise AiUnavailable("OpenAI tidak mengembalikan respons yang valid.")
+        return result.output_parsed
+
+
 class GeminiProvider:
     def __init__(self, settings, client=None):
         self.settings = settings
@@ -272,7 +316,7 @@ class FallbackProvider:
             try:
                 return self.primary.generate(instructions, data, schema)
             except (AiUnavailable, AiTimeout) as exc:
-                logger.warning("Model utama gagal (%s), memakai Gemini.", type(exc).__name__)
+                logger.warning("Model utama gagal (%s), mencoba penyedia cadangan.", type(exc).__name__)
         if self.fallback is None:
             raise AiUnavailable("Layanan AI belum dikonfigurasi.")
         return self.fallback.generate(instructions, data, schema)
