@@ -25,8 +25,10 @@ Salin [`.env.example`](.env.example) ke `.env` untuk deploy di VPS. Untuk Docker
 | Variable | `CHATBOT_KNOWLEDGE_SOURCE` | `backend` untuk memakai dokumen Express. |
 | Variable | `CHATBOT_BACKEND_URL` | URL dasar Express yang bisa dijangkau oleh FastAPI. |
 | Variable | `CHATBOT_RECONCILE_ON_STARTUP` | `true` untuk penyelarasan penuh, `false` untuk menggunakan indeks Supabase yang sudah ada. Default `true`. |
-| Secret | `DEEPSEEK_API_KEY` | API key DeepSeek untuk penyedia utama jawaban. Kalau kosong, chatbot memakai Gemini. |
+| Secret | `DEEPSEEK_API_KEY` | API key DeepSeek untuk penyedia utama jawaban. |
 | Variable opsional | `DEEPSEEK_BASE_URL`, `DEEPSEEK_MODEL` | Endpoint dan model DeepSeek. Default `https://api.deepseek.com` dan `deepseek-flash`. |
+| Secret | `OPENAI_API_KEY` | API key OpenAI. Dipakai kalau DeepSeek belum diisi atau gagal sebelum turun ke Gemini. |
+| Variable opsional | `OPENAI_BASE_URL`, `OPENAI_MODEL` | Endpoint dan model OpenAI. Default `https://api.openai.com/v1` dan `gpt-5.4-mini`. |
 | Secret | `GEMINI_API_KEY` | API key Gemini untuk embedding dan cadangan jawaban. |
 | Secret | `CHATBOT_BACKEND_TOKEN` | Nilai `RAG_WEBHOOK_SECRET` milik Express. |
 | Secret | `CHATBOT_INBOUND_TOKEN` | Token Bearer yang sama dengan `CHATBOT_INBOUND_TOKEN` di Express. |
@@ -40,9 +42,10 @@ Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabe
 ## Urutan penyedia AI
 
 1. DeepSeek dipakai lebih dulu untuk cek cakupan dan jawaban lewat Responses API yang kompatibel dengan OpenAI.
-2. Kalau DeepSeek gagal, timeout, atau `DEEPSEEK_API_KEY` belum diisi, chatbot memakai Gemini.
-3. Gemini juga dipakai untuk semua embedding. DeepSeek belum punya endpoint embedding, jadi profil `gemini-embedding-2` tetap dipakai dan indeks Supabase yang sudah terisi tidak perlu dimigrasi.
-4. Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat dan model cadangan `GEMINI_FALLBACK_MODELS`.
+2. Kalau `DEEPSEEK_API_KEY` belum diisi atau DeepSeek gagal, OpenAI dipakai sebagai penyedia kedua.
+3. Kalau keduanya belum tersedia atau gagal, chatbot memakai Gemini.
+4. Gemini juga dipakai untuk semua embedding. DeepSeek dan OpenAI tidak dipakai untuk embedding di konfigurasi ini, jadi profil `gemini-embedding-2` tetap dipakai dan indeks Supabase yang sudah terisi tidak perlu dimigrasi.
+5. Panggilan Gemini yang gagal dengan `429`, `5xx`, atau timeout dicoba ulang sampai tiga kali dengan jeda singkat dan model cadangan `GEMINI_FALLBACK_MODELS`.
 
 ## Deploy
 
