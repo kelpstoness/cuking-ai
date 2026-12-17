@@ -17,7 +17,7 @@ Chatbot menyimpan dan mencari embedding di Supabase PostgreSQL dengan pgvector. 
 
 - Express mengirim `Authorization: Bearer <CHATBOT_INBOUND_TOKEN>` ke `/chat` dan `/events`. Nilai token harus sama di kedua layanan.
 - FastAPI mengirim `x-rag-webhook-secret` ke dua endpoint knowledge milik Express. Nilai `CHATBOT_BACKEND_TOKEN` di FastAPI sama dengan `RAG_WEBHOOK_SECRET` di Express.
-- `/health` dapat dipanggil tanpa token dan mengembalikan `{"status":"ok"}` untuk proses FastAPI yang sedang melayani request.
+- `/health` dapat dipanggil tanpa token dan mengembalikan `{"status":"ok","last_sync_at":"<waktu ISO atau null>"}`. `last_sync_at` adalah waktu sinkronisasi terakhir yang berhasil, baik dari startup, `/events`, maupun sinkronisasi berkala.
 
 ## POST /chat
 
@@ -98,11 +98,30 @@ Contoh respons `200 OK`
 
 Jika Express melakukan retry untuk timeout, koneksi gagal, `429`, atau `5xx`, kirim ulang **payload dan `event_id` yang sama**. FastAPI memakai `event_id` untuk penelusuran di log. Pemeriksaan revisi dan kategori memungkinkan upaya ulang tanpa membuat embedding lagi untuk dokumen yang sama.
 
+## Sinkronisasi berkala
+
+Selain startup dan `/events`, FastAPI menjalankan penyelarasan penuh berkala dengan `KnowledgeSync.reconcile`. Jeda diatur `CHATBOT_SYNC_INTERVAL_SECONDS` (detik). Default `60`, nilai `0` mematikan fitur. Putaran berikutnya dimulai setelah putaran sebelumnya selesai, dan kegagalan satu putaran hanya dicatat sebagai warning berisi nama error. Penyelesaian yang berhasil memperbarui `last_sync_at` di `/health`.
+
+Satu putaran penyelarasan:
+
+1. Membaca feed gabungan Express, satu kali permintaan `GET /api/v1/rag/documents`, termasuk dokumen `cats` dan `faqs`.
+2. Membaca seluruh baris indeks Supabase sekali (`document_id`, `title`, `category`, `content`, `revision`).
+3. Membuat ulang dokumen ringkasan kucing dari dokumen `cats` di feed.
+4. Hanya memanggil embedding untuk dokumen yang judul, kategori, isi, atau revisinya berubah.
+5. Menghapus dokumen yang tidak ada lagi di feed, kecuali feed kosong.
+6. Menulis snapshot hanya jika ada penambahan, perubahan, atau penghapusan, lalu mencatat satu baris log berisi jumlahnya.
+
+Kalau feed berhasil dibaca tetapi berisi nol dokumen sementara indeks masih terisi, FastAPI tidak menghapus apa pun dan mencatat warning.
+
 ## Respons knowledge dari Express
 
 ### GET /api/v1/rag/documents
 
-Feed gabungan mencakup `site_settings`, `chatbot_knowledge`, `menus`, `promos`, `shelters`, dan `articles`. Untuk satu sumber, tambahkan `?sources=<source>`. FastAPI memeriksa `sources_included` dan `total_documents`, lalu memakai `title`, `content`, dan `metadata.updated_at` dari setiap dokumen. Kalau daftar kosong, `documents` berisi `[]`.
+Feed gabungan mencakup `site_settings`, `chatbot_knowledge`, `menus`, `promos`, `shelters`, `articles`, `faqs`, dan `cats`. Untuk satu sumber, tambahkan `?sources=<source>`. FastAPI memeriksa `total_documents`, lalu memakai `title`, `content`, dan `metadata.updated_at` dari setiap dokumen. Kalau daftar kosong, `documents` berisi `[]`.
+
+Sumber yang tidak dikenal FastAPI dicatat sebagai warning lalu dilewati, jadi Express boleh menambah sumber baru tanpa memutus sinkronisasi; FastAPI tetap perlu ditambah di `CATEGORY_BY_SOURCE` agar sumber itu ikut terindeks.
+
+Untuk `promos`, FastAPI melewati promo yang `metadata.end_date`-nya sudah lewat. Promo masih dianggap berlaku sampai akhir hari tanggal tersebut di WIB (UTC+7).
 
 Contoh respons untuk `GET /api/v1/rag/documents?sources=menus`
 
@@ -155,6 +174,16 @@ Jika dokumen sudah dihapus, kembalikan HTTP `404`.
   "message": "Knowledge not found"
 }
 ```
+
+### Dokumen kucing dan ringkasannya
+
+Dokumen `cats:<uuid>` berasal dari feed Express (sumber `cats`), satu dokumen per kucing, dengan kategori `FAQ & Umum`. Saat sinkronisasi penuh atau sinkronisasi berkala, FastAPI juga membuat satu dokumen ringkasan dari dokumen `cats` yang ada di feed:
+
+| ID indeks | Judul | Kategori | Isi |
+|---|---|---|---|
+| `cats_summary:<uuid5 tetap>` | `Daftar kucing dan status adopsi` | `Panduan Adopsi` | Jumlah kucing, lalu jumlah dan nama kucing per status: `Tersedia`, `Dalam proses`, `Diadopsi`, `Tidak Tersedia` (status lain ditampilkan apa adanya). |
+
+Nama kucing diambil dari judul `Kucing ...: <nama> (<kode>)` dan status dari baris `Status Adopsi: <status>` di isi dokumen; kalau tidak ditemukan, judul dipakai apa adanya dan status ditulis `Tanpa status`. Ringkasan diperlukan karena pencarian hanya mengambil lima dokumen. Kalau feed tidak memuat dokumen `cats`, ringkasan lama ikut dihapus.
 
 ## Error dari FastAPI
 

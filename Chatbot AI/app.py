@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import secrets
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
+from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -69,6 +70,24 @@ class ServiceError(Exception):
         self.message = message
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+async def _sync_loop(state, interval: float):
+    # Putaran berikutnya dimulai setelah putaran sebelumnya selesai.
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(state.knowledge_sync.reconcile)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            logger.warning("Sinkronisasi berkala gagal (%s).", type(exc).__name__)
+            continue
+        state.last_sync_at = _utc_now()
+
+
 def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_intent: IntentClassifier | None = None):
     @asynccontextmanager
     async def lifespan(service):
@@ -77,7 +96,9 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
         service.state.settings = config
         service.state.chatbot = chatbot
         service.state.knowledge_sync = knowledge_sync
+        service.state.last_sync_at = None
         ai_provider = gemini = openai_provider = backend = index = None
+        sync_task = None
 
         try:
             needs_sync = knowledge_sync is None and config.source == "backend"
@@ -100,6 +121,7 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
                     logger.info("Sinkronisasi penuh saat startup dimulai.")
                     try:
                         await asyncio.to_thread(service.state.knowledge_sync.reconcile)
+                        service.state.last_sync_at = _utc_now()
                     except Exception as exc:
                         if not index.ids():
                             raise RuntimeError("Sinkronisasi awal gagal dan indeks Supabase masih kosong.") from exc
@@ -107,8 +129,17 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
                 else:
                     logger.info("Sinkronisasi penuh saat startup dinonaktifkan.")
 
+                # Sinkronisasi berkala; nilai 0 mematikan fitur ini.
+                interval = getattr(config, "sync_interval", 0) or 0
+                if interval > 0:
+                    sync_task = asyncio.create_task(_sync_loop(service.state, interval))
+
             yield
         finally:
+            if sync_task is not None:
+                sync_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await sync_task
             if index is not None:
                 index.close()
             if backend is not None:
@@ -155,8 +186,8 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
         )
 
     @service.get("/health")
-    def health() -> dict[str, str]:
-        return {"status": "ok"}
+    def health(request: Request) -> dict[str, str | None]:
+        return {"status": "ok", "last_sync_at": getattr(request.app.state, "last_sync_at", None)}
 
     @service.post("/chat", response_model=ChatResult, dependencies=[Depends(require_token)])
     async def chat(body: ChatRequest, request: Request):
@@ -196,6 +227,7 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
             "Sinkronisasi selesai: event_id=%s knowledge_id=%s hasil=%s",
             body.event_id, body.knowledge_id, result,
         )
+        request.app.state.last_sync_at = _utc_now()
         return KnowledgeEventResult(event_id=body.event_id, status=result)
 
     return service

@@ -1,14 +1,25 @@
-from datetime import timezone
+import logging
+import re
+from datetime import datetime, timedelta, timezone
 from threading import Lock
-from uuid import UUID
+from uuid import UUID, uuid5
 
 import httpx
 
 from rag import KnowledgeEntry
 
 
+logger = logging.getLogger(__name__)
+
 DOCUMENTS_ENDPOINT = "/api/v1/rag/documents"
 KNOWLEDGE_ENDPOINT = "/api/v1/rag/knowledge"
+WIB = timezone(timedelta(hours=7))
+CATS_PREFIX = "cats:"
+CATS_SUMMARY_PREFIX = "cats_summary:"
+CATS_SUMMARY_ID = uuid5(UUID("6f1c9a52-3d1e-4f0b-9a61-2f5f0a8f3c11"), "cats-summary")
+CATS_STATUS_ORDER = ("Tersedia", "Dalam proses", "Diadopsi", "Tidak Tersedia")
+CAT_NAME_PATTERN = re.compile(r"^Kucing[^:]*:\s*(?P<name>.+?)\s*(?:\((?P<code>[^()]+)\))?\s*$")
+CAT_STATUS_PATTERN = re.compile(r"^Status Adopsi:\s*(?P<status>[^.\n]+)", re.MULTILINE)
 CATEGORY_BY_SOURCE = {
     "site_settings": "Aturan Kafe",
     "menus": "FAQ & Umum",
@@ -20,6 +31,56 @@ CATEGORY_BY_SOURCE = {
 }
 
 DOCUMENT_SOURCES = set(CATEGORY_BY_SOURCE) | {"chatbot_knowledge"}
+INDEX_COLUMNS = "document_id,title,category,content,revision"
+
+
+def _text(value) -> str:
+    if value is None:
+        return ""
+    return str(value).strip()
+
+
+def _cat_name(entry) -> str:
+    matched = CAT_NAME_PATTERN.match(entry.title.strip())
+    if matched and matched.group("name").strip():
+        return matched.group("name").strip()
+    return entry.title.strip()
+
+
+def _cat_status(entry) -> str:
+    matched = CAT_STATUS_PATTERN.search(entry.content or "")
+    return matched.group("status").strip() if matched else ""
+
+
+def cats_summary_from_feed(documents) -> tuple[str, KnowledgeEntry] | None:
+    # Ringkasan dibuat dari dokumen cats di feed karena pencarian hanya mengambil lima dokumen.
+    cats = [
+        entry for index_id, entry in documents.items()
+        if index_id.startswith(CATS_PREFIX) and entry.is_active
+    ]
+    if not cats:
+        return None
+
+    groups: dict[str, list[str]] = {status: [] for status in CATS_STATUS_ORDER}
+    for entry in cats:
+        status = _cat_status(entry) or "Tanpa status"
+        matched = next((key for key in groups if key.casefold() == status.casefold()), None)
+        groups.setdefault(matched or status, []).append(_cat_name(entry))
+
+    lines = [f"Jumlah kucing: {len(cats)}."]
+    for status, names in groups.items():
+        lines.append(f"{status} ({len(names)}): {', '.join(names) if names else '-'}.")
+    summary = KnowledgeEntry.model_validate({
+        "id": str(CATS_SUMMARY_ID),
+        "title": "Daftar kucing dan status adopsi",
+        "category": "Panduan Adopsi",
+        "content": "\n".join(lines),
+        "tags": [],
+        "is_active": True,
+        "updated_at": max(entry.updated_at for entry in cats),
+    })
+    return f"{CATS_SUMMARY_PREFIX}{CATS_SUMMARY_ID}", summary
+
 
 class WebsiteBackend:
     def __init__(self, base_url, secret, *, client=None):
@@ -50,6 +111,11 @@ class WebsiteBackend:
         if not isinstance(documents, list) or len(documents) != data["total_documents"]:
             raise ValueError("Jumlah dokumen RAG tidak sesuai dengan respons Express.")
 
+        # Sumber baru yang belum dikenal tidak boleh menggagalkan sinkronisasi.
+        unknown = set(data["sources_included"]) - DOCUMENT_SOURCES
+        if source is None and unknown:
+            logger.warning("Sumber dokumen RAG tidak dikenal dilewati: %s.", ", ".join(sorted(unknown)))
+
         # Menyiapkan ID, kategori, dan isi dokumen untuk indeks.
         entries = {}
         for document in documents:
@@ -62,6 +128,8 @@ class WebsiteBackend:
 
             document_id = str(UUID(raw_id))
             metadata = document["metadata"]
+            if source_name == "promos" and self._promo_expired(metadata.get("end_date")):
+                continue
 
             if source_name == "chatbot_knowledge":
                 index_id = document_id
@@ -86,6 +154,19 @@ class WebsiteBackend:
             })
 
         return entries
+
+    @staticmethod
+    def _promo_expired(end_date) -> bool:
+        # Promo masih berlaku sampai akhir hari tanggal berakhirnya di WIB.
+        if not _text(end_date):
+            return False
+        try:
+            moment = datetime.fromisoformat(_text(end_date).replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if moment.tzinfo is None:
+            moment = moment.replace(tzinfo=timezone.utc)
+        return moment.astimezone(WIB).date() < datetime.now(WIB).date()
 
     def get(self, knowledge_id):
         # Mengambil detail dokumen dari tabel chatbot_knowledge.
@@ -199,14 +280,59 @@ class KnowledgeSync:
         # Menyelaraskan indeks dengan seluruh dokumen dari feed Express.
         with self.sync_lock:
             documents = self.backend.documents()
+            existing = {row["document_id"]: row for row in self.index.rows(INDEX_COLUMNS)}
+            result = {"added": 0, "updated": 0, "deleted": 0}
+
+            # Pengaman: feed kosong tidak boleh menghapus indeks yang masih terisi.
+            if not documents and existing:
+                logger.warning("Feed dokumen kosong; indeks yang ada tidak diubah.")
+                return result
+
+            summary = cats_summary_from_feed(documents)
+            if summary is not None:
+                documents[summary[0]] = summary[1]
 
             for index_id, entry in documents.items():
-                self._sync_document(index_id, entry)
+                previous = existing.get(index_id)
+                if entry is None or not entry.is_active:
+                    if previous is not None:
+                        self.index.delete(index_id)
+                        result["deleted"] += 1
+                    continue
 
-            for stale_id in set(self.index.ids()) - documents.keys():
-                self.index.delete(stale_id)
+                revision = entry.updated_at.astimezone(timezone.utc).isoformat()
+                if previous is not None and self._unchanged(previous, entry, revision):
+                    continue
 
-            self.index.export_snapshot()
+                vector = self.ai_provider.embed_document(entry.title, entry.content)
+                self.index.upsert(index_id, entry, vector, revision)
+                result["added" if previous is None else "updated"] += 1
+
+            for index_id in set(existing) - set(documents):
+                self.index.delete(index_id)
+                result["deleted"] += 1
+
+            if any(result.values()):
+                logger.info(
+                    "Sinkronisasi selesai: ditambah=%d diubah=%d dihapus=%d",
+                    result["added"], result["updated"], result["deleted"],
+                )
+                self.index.export_snapshot()
+            return result
+
+    @staticmethod
+    def _unchanged(row, entry, revision) -> bool:
+        previous_revision = _text(row.get("revision"))
+        try:
+            previous_revision = datetime.fromisoformat(previous_revision).astimezone(timezone.utc).isoformat()
+        except ValueError:
+            pass
+        return (
+            row.get("title") == entry.title
+            and row.get("category") == entry.category
+            and row.get("content") == entry.content
+            and previous_revision == revision
+        )
 
     def _sync_document(self, index_id, entry):
         # Mengeluarkan dokumen yang hilang atau nonaktif dari indeks.
