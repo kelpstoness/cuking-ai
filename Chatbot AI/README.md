@@ -1,9 +1,3 @@
----
-title: Chatbot Rekom Bilik Kucing
-sdk: docker
-app_port: 8000
----
-
 # Bilik Kucing — Cat Cafe & Eatery (Chatbot API)
 
 Layanan FastAPI tim A26-CS044 yang menjawab pertanyaan pengunjung dengan mencari rujukan dari knowledge Bilik Kucing. OpenAI menghasilkan embedding dan jawaban utama. Gemini menjadi cadangan untuk menyusun jawaban.
