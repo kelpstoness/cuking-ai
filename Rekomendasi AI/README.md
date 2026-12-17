@@ -57,13 +57,13 @@ Target berupa skor kontinu. Untuk memeriksa ketimpangan distribusinya, notebook 
 
 Pada bagian 9, oversampling menambah **1.543 pasangan latih**. Rentang tertinggi bertambah dari **105 menjadi 315 pasangan**. Oversampling hanya diterapkan pada bagian latih tiap fold dan pada pelatihan final. Validasi serta pengujian memakai distribusi asli. Pengaruh oversampling terhadap metrik belum diukur secara terpisah karena semua konfigurasi memakai strategi yang sama.
 
-> **Placeholder grafik 1** · Grafik batang berpasangan untuk jumlah pasangan per rentang skor sebelum dan sesudah oversampling. File `docs/images/oversampling-sebelum-sesudah.png`.
-
-<!-- ![Distribusi skor sebelum dan sesudah oversampling](docs/images/oversampling-sebelum-sesudah.png) -->
+![Distribusi skor sebelum dan sesudah oversampling](docs/images/oversampling-sebelum-sesudah.png)
 
 ### 4. Hasil perbandingan model dan tuning
 
 Pada bagian 10, setiap model dilatih bergantian pada bagian latih dari tiga fold `GroupKFold` yang sama, dengan `adopter_id` sebagai grup. Tabel memuat rata-rata skor pada bagian validasi dari ketiga fold. MAE dan RMSE yang lebih rendah serta R² yang lebih tinggi menunjukkan prediksi yang lebih dekat dengan skor acuan.
+
+![Jumlah pasangan latih sebelum dan sesudah oversampling serta pasangan validasi pada setiap fold](docs/images/pembagian-data-per-fold.png)
 
 | Model | MAE ↓ | RMSE ↓ | R² ↑ |
 | --- | ---: | ---: | ---: |
@@ -74,9 +74,7 @@ Pada bagian 10, setiap model dilatih bergantian pada bagian latih dari tiga fold
 
 XGBoost memperoleh MAE terendah pada perbandingan awal. Optuna kemudian menjalankan **25 trial** untuk meminimalkan MAE validasi. Konfigurasi terbaik menggunakan `n_estimators=400`, `max_depth=4`, `learning_rate=0.231913`, `subsample=0.921348`, dan `colsample_bytree=0.814737`. Setelah tuning, MAE turun sekitar **32%**, RMSE turun sekitar **33%**, dan R² naik dari **0,9333** ke **0,9698**. Tim memilih konfigurasi ini berdasarkan MAE validasi terendah.
 
-> **Placeholder grafik 2** · Perbandingan MAE, RMSE, dan R² validasi untuk keempat konfigurasi pada tabel. File `docs/images/perbandingan-model.png`.
-
-<!-- ![Perbandingan metrik validasi empat konfigurasi model](docs/images/perbandingan-model.png) -->
+![Perbandingan metrik validasi empat konfigurasi model](docs/images/perbandingan-model.png)
 
 ### 5. Training final dan evaluasi pada data uji
 
@@ -93,9 +91,7 @@ Kesamaan Top 3 dihitung per adopter sebagai jumlah kucing yang muncul di kedua d
 
 Evaluasi mengukur kemampuan model mengikuti skor acuan. Kecocokan berdasarkan hasil adopsi nyata belum divalidasi. Data latih dan uji juga memakai katalog yang sama, sehingga kemampuan model pada kucing baru belum diukur.
 
-> **Placeholder grafik 3** · Ringkasan MAE, RMSE, R², dan kesamaan Top 3 pada data uji, dengan panel atau label terpisah untuk tiap metrik. File `docs/images/evaluasi-data-uji.png`.
-
-<!-- ![Hasil evaluasi XGBoost Optuna pada data uji](docs/images/evaluasi-data-uji.png) -->
+![Hasil evaluasi XGBoost Optuna pada data uji](docs/images/evaluasi-data-uji.png)
 
 ## Fitur generatif dan penanganan kegagalan
 
