@@ -10,13 +10,15 @@ FastAPI membaca dokumen dari Express dan menyimpan teks beserta embedding 768 di
 
 ## Setup Supabase
 
+Gunakan langkah berikut untuk project Supabase baru.
+
 1. Aktifkan Data API untuk project Supabase chatbot.
 2. Jalankan [supabase/schema.sql](supabase/schema.sql) di SQL Editor. Skrip membuat tabel `chatbot_documents` dan fungsi pencarian `match_chatbot_documents`.
 3. Siapkan Project URL dan secret API key dari project yang sama. Key dipakai di server FastAPI.
 
 ## Environment
 
-Salin [`.env.example`](.env.example) ke `.env` untuk deploy di VPS. Untuk Docker Space, masukkan nilai berikut di **Settings → Variables and secrets**.
+Salin [`.env.example`](.env.example) ke `.env` untuk menjalankan chatbot di lokal atau VPS. Untuk Docker Space, buka **Settings**, lalu **Variables and secrets**. Simpan nilai secret di environment tempat chatbot berjalan.
 
 | Jenis | Nama | Nilai |
 |---|---|---|
@@ -52,18 +54,39 @@ Satu putaran penyelarasan membaca feed Express (termasuk `faqs` dan `cats`), mem
 2. Saat startup, chatbot mengambil feed Express dan mengisi profil embedding OpenAI di tabel `chatbot_documents`. Baris profil Gemini lama tetap tersimpan.
 3. Bandingkan jumlah dokumen aktif dari Express dengan jumlah baris profil OpenAI sebelum menonaktifkan sinkronisasi startup.
 
+## Pengisian embedding dari lokal
+
+1. Isi `.env` di folder `Chatbot AI` dengan konfigurasi Express, Supabase, dan `OPENAI_API_KEY`. Set `CHATBOT_KNOWLEDGE_SOURCE=backend` dan `CHATBOT_RECONCILE_ON_STARTUP=true`.
+2. Jalankan perintah ini dari folder `Chatbot AI` dengan Python 3.12. Kalau `.venv` sudah ada, mulai dari aktivasi.
+
+   ```powershell
+   python -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   python -m uvicorn app:app --host 127.0.0.1 --port 8017
+   ```
+
+3. Saat startup, chatbot mengambil feed Express dan mengisi embedding OpenAI di tabel `chatbot_documents`. Migrasi dari Gemini memakai tabel dan skema `vector(768)` yang sama. Profil Gemini tetap tersimpan untuk rollback.
+4. Di SQL Editor Supabase, cocokkan jumlah baris profil OpenAI dengan jumlah dokumen aktif dari Express. Profil `f15166181013` dipakai untuk `text-embedding-3-small` dengan 768 dimensi.
+
 ```sql
-select embedding_profile, count(*) as jumlah_dokumen
+select count(*) as jumlah_dokumen
 from public.chatbot_documents
 where knowledge_source = 'backend'
-group by embedding_profile;
+  and embedding_profile = 'f15166181013';
 ```
+
+5. Buka [Swagger lokal](http://127.0.0.1:8017/docs). Klik **Authorize**, masukkan nilai `CHATBOT_INBOUND_TOKEN`, lalu coba `POST /chat`. Contoh uji adalah “Berapa harga Catpuccino Latte?”. Cek bahwa statusnya `answered` dan `sources` merujuk ke dokumen menu yang sesuai.
+
+Pada uji migrasi, profil OpenAI terisi 11 dokumen dan `/chat` berhasil menjawab pertanyaan harga Catpuccino Latte. Saat mengulang verifikasi, gunakan jumlah dokumen aktif dari Express saat itu.
+
+Untuk rollback ke Gemini, gunakan versi kode dan konfigurasi Gemini sebelumnya, lalu jalankan sinkronisasi penuh agar profil lama menangkap perubahan yang terjadi selama versi OpenAI aktif.
 
 ## Deploy
 
 **Hugging Face Spaces.** Buat Docker Space dan letakkan `README.md` dan `Dockerfile` di root repositori Space. Docker menjalankan Uvicorn pada port `8000`, sesuai `app_port` di atas.
 
-**VPS.** Setelah `.env` terisi, jalankan `docker compose up -d --build`. Compose meneruskan `127.0.0.1:8014` di host ke port `8000` di container. Untuk Express yang jalan di server lain, arahkan URL publik FastAPI ke port tersebut melalui reverse proxy.
+**VPS.** Jika indeks OpenAI sudah diverifikasi dari lokal, pakai proyek Supabase dan konfigurasi embedding yang sama di VPS. Isi `OPENAI_API_KEY` di `.env` VPS dan set `CHATBOT_RECONCILE_ON_STARTUP=false`. Endpoint `/events` tetap menyinkronkan perubahan dokumen. Dari folder `Chatbot AI`, jalankan `docker compose up -d --build`. Compose meneruskan `127.0.0.1:8014` di host ke port `8000` di container. Untuk Express yang jalan di server lain, arahkan URL publik FastAPI ke port tersebut melalui reverse proxy.
 
 Di kedua target, `/data/vectordb` menyimpan snapshot JSON yang diekspor dari Supabase. Volume `/data` di Compose mempertahankan snapshot di VPS. Dokumen dan embedding tetap berada di Supabase saat container restart.
 
