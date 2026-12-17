@@ -27,7 +27,7 @@ VECTOR_DIMENSIONS = 768
 RETRYABLE_STATUS = {429, 500, 502, 503, 504}
 GEMINI_MAX_ATTEMPTS = 3
 GEMINI_BACKOFF_SECONDS = (0.8, 1.6)
-NO_CONTEXT = "Informasinya belum tersedia. Kamu bisa menghubungi pengelola Bilik Kucing lewat WhatsApp di 0896-3841-2257: https://wa.me/6289638412257"
+NO_CONTEXT = "Informasinya belum tersedia. Silakan hubungi pengelola Bilik Kucing lewat WhatsApp atau Instagram yang tercantum di halaman Tentang."
 OUT_OF_SCOPE = "Aku bisa bantu soal Bilik Kucing, seperti adopsi atau reservasi kunjungan. Ada yang ingin kamu tanyakan tentang itu?"
 
 SCOPE_PROMPT = (
@@ -362,6 +362,10 @@ class VectorIndex:
                 break
             yield from rows
             offset += len(rows)
+
+    def rows(self, columns="document_id,title,category,content,revision"):
+        # Membaca seluruh baris indeks untuk dibandingkan di memori.
+        return list(self._rows(columns))
 
     def matching_ids(self, candidates):
         # Mencari semua kemungkinan ID dalam satu request.
