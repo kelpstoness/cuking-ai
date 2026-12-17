@@ -2,7 +2,7 @@
 
 Layanan **FastAPI** untuk proyek Capstone Asah 2026 tim **A26-CS044** ini mengurutkan kucing yang tersedia berdasarkan preferensi dan kondisi calon adopter. **XGBoost** memberi skor, **Supabase** menyimpan katalog dari Express, dan **Gemini** menyusun alasan untuk tiga kandidat teratas.
 
-[Swagger UI](https://krzpztrk-rekomendasi-kucing.hf.space/docs) · [OpenAPI](https://krzpztrk-rekomendasi-kucing.hf.space/openapi.json) · [Kontrak API untuk backend Express](KONTRAK-API.md) · [Notebook eksperimen](#eksperimen)
+[Swagger UI](https://krzpztrk-rekomendasi-kucing.hf.space/docs) · [OpenAPI](https://krzpztrk-rekomendasi-kucing.hf.space/openapi.json) · [Kontrak API untuk backend Express](KONTRAK-API.md) · [Postman Collection](postman/Bilik_Kucing_AI_Recommendation.postman_collection.json) · [Panduan Postman](postman/README.md) · [Notebook eksperimen](#eksperimen)
 
 ## Daftar isi
 
@@ -196,6 +196,7 @@ Rekomendasi AI/
 ├── best_model.joblib   # Pipeline preprocessor dan regressor
 ├── notebooks/          # Eksperimen utama
 ├── docs/images/        # Empat grafik hasil eksperimen
+├── postman/            # Koleksi API, contoh respons dan panduan pengujian
 ├── requirements.txt
 ├── Dockerfile
 ├── .env.example
@@ -383,6 +384,14 @@ Kedua permintaan GET memakai header `x-ai-webhook-secret`.
 <a id="pengujian"></a>
 
 ## 10. Pengujian dan bukti implementasi
+
+### Pengujian dengan Postman
+
+[Unduh Postman Collection v2.1](postman/Bilik_Kucing_AI_Recommendation.postman_collection.json) dan pilih **Import** di Postman. Mulai dari **01. Health Check**, lalu coba **02. Recommendations** dan **04. Input Validation**. Koleksi menyediakan 29 request, contoh respons ilustratif, dan pemeriksaan otomatis.
+
+Secara default, Runner melewati pengujian webhook, autentikasi, simulasi gangguan, dan akses feed Express. Ikuti [panduan konfigurasi dan pengujian Postman](postman/README.md) sebelum mengaktifkannya. Gunakan katalog khusus uji untuk webhook karena event dapat mengubah data Supabase.
+
+### Pengujian dengan Swagger
 
 Buka [Swagger UI](https://krzpztrk-rekomendasi-kucing.hf.space/docs), pilih endpoint, klik **Try it out**, isi permintaan, lalu klik **Execute**. Gunakan lingkungan uji untuk skenario yang mengubah katalog atau konfigurasi. Tabel berikut berisi hasil yang diharapkan saat pengujian.
 

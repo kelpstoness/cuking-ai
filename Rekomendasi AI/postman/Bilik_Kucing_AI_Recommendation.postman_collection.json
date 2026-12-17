@@ -1,0 +1,3386 @@
+{
+  "info": {
+    "name": "Bilik Kucing — AI Recommendation API",
+    "description": "Koleksi API rekomendasi tim A26-CS044. Jalankan 01, 02 dan 04 untuk pengujian publik dengan data fiktif. 02 dapat memakai kuota Gemini. Folder lainnya memerlukan konfigurasi. Semua saved examples bersifat ilustratif. Lihat postman/README.md dan KONTRAK-API.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "auth": {
+    "type": "noauth"
+  },
+  "variable": [
+    {
+      "key": "AI_BASE_URL",
+      "value": "https://krzpztrk-rekomendasi-kucing.hf.space",
+      "type": "string",
+      "description": "FastAPI publik atau lokal, tanpa / di akhir."
+    },
+    {
+      "key": "TEST_AI_BASE_URL",
+      "value": "http://127.0.0.1:8000",
+      "type": "string",
+      "description": "FastAPI lokal dengan katalog khusus uji. Hanya loopback."
+    },
+    {
+      "key": "BACKEND_BASE_URL",
+      "value": "",
+      "type": "string",
+      "description": "Alamat dasar Express tepercaya tanpa /api/v1 dan tanpa / di akhir."
+    },
+    {
+      "key": "ADOPTER_ID",
+      "value": "U001",
+      "type": "string",
+      "description": "ID adopter fiktif."
+    },
+    {
+      "key": "CAT_ID",
+      "value": "",
+      "type": "string",
+      "description": "UUID kucing khusus uji di Express."
+    },
+    {
+      "key": "CAT_CODE",
+      "value": "BK001",
+      "type": "string",
+      "description": "Kode kucing uji."
+    },
+    {
+      "key": "AI_WEBHOOK_SECRET",
+      "value": "",
+      "type": "string",
+      "description": "Isi di environment privat."
+    },
+    {
+      "key": "AI_MODEL_INBOUND_TOKEN",
+      "value": "",
+      "type": "string",
+      "description": "Token mentah opsional, tanpa Bearer."
+    },
+    {
+      "key": "ALLOW_TEST_EVENTS",
+      "value": "false",
+      "type": "string",
+      "description": "Aktifkan hanya untuk pengujian webhook lokal."
+    },
+    {
+      "key": "ALLOW_FEED_READ",
+      "value": "false",
+      "type": "string",
+      "description": "Izinkan pengiriman secret ke backend yang telah diperiksa."
+    },
+    {
+      "key": "TEST_SCENARIO",
+      "value": "",
+      "type": "string",
+      "description": "Satu skenario simulasi lokal, lihat panduan."
+    },
+    {
+      "key": "EXPECTED_CAT_COUNT",
+      "value": "",
+      "type": "string",
+      "description": "Opsional. Jumlah kandidat aktif untuk pengujian rekomendasi normal."
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Health Check",
+      "description": "Periksa layanan tanpa menjalankan prediksi.",
+      "item": [
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/health",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "health"
+              ]
+            },
+            "description": "Memeriksa respons aplikasi, bukan koneksi Gemini atau Supabase."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Layanan aktif\", function () { pm.expect(resultBody.status === 'ok').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Health Check (ilustrasi)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/health",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                },
+                "description": "Memeriksa respons aplikasi, bukan koneksi Gemini atau Supabase."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02. Recommendations",
+      "description": "Lima profil fiktif. Katalog kosong tetap valid jika EXPECTED_CAT_COUNT tidak diisi.",
+      "item": [
+        {
+          "name": "Adopter pemula",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Pemula\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "const count = pm.variables.get('EXPECTED_CAT_COUNT');",
+                  "if (count !== '' && count != null) pm.test('Jumlah kandidat sesuai katalog', () => pm.expect(rows.length).to.eql(Number(count)));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Adopter pemula (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Pemula\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Kucing ini bisa dirawat pemula. Energinya rendah, sesuai dengan keinginan kamu untuk memelihara kucing tenang.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Adopter berpengalaman",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "const count = pm.variables.get('EXPECTED_CAT_COUNT');",
+                  "if (count !== '' && count != null) pm.test('Jumlah kandidat sesuai katalog', () => pm.expect(rows.length).to.eql(Number(count)));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Adopter berpengalaman (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Kucing ini cocok dipelihara di area indoor, sesuai dengan lokasi yang kamu pilih. Energinya rendah, pas untuk kamu yang mencari kucing tenang.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Adopter dengan anak",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "const count = pm.variables.get('EXPECTED_CAT_COUNT');",
+                  "if (count !== '' && count != null) pm.test('Jumlah kandidat sesuai katalog', () => pm.expect(rows.length).to.eql(Number(count)));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Adopter dengan anak (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"0\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Kucing ini cocok tinggal bersama anak seperti di rumah kamu. Usianya juga sudah dewasa, sesuai pilihan kamu.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Adopter dengan kucing lain",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Apartemen\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "const count = pm.variables.get('EXPECTED_CAT_COUNT');",
+                  "if (count !== '' && count != null) pm.test('Jumlah kandidat sesuai katalog', () => pm.expect(rows.length).to.eql(Number(count)));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Adopter dengan kucing lain (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Tidak\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Apartemen\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Kucing ini cocok tinggal bersama kucing lain yang sudah kamu pelihara. Apartemen juga termasuk hunian yang sesuai untuknya.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tanpa preferensi gender dan usia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Tidak Ada\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "const count = pm.variables.get('EXPECTED_CAT_COUNT');",
+                  "if (count !== '' && count != null) pm.test('Jumlah kandidat sesuai katalog', () => pm.expect(rows.length).to.eql(Number(count)));"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Tanpa preferensi gender dan usia (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Mengurutkan seluruh kandidat. Skor dan alasan contoh tidak menjadi patokan pengujian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Tidak Ada\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Kamu mencari kucing tenang dan kucing ini berenergi rendah. Kucing ini juga cocok dipelihara di dalam rumah.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03. Catalog Synchronization",
+      "description": "Mengubah katalog lokal. Jalankan satu per satu setelah menyiapkan status di Express uji.",
+      "item": [
+        {
+          "name": "cat.created",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Buat kucing Tersedia dahulu di Express.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.created\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('CAT_CODE') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v('CAT_ID')))) { pm.execution.skipRequest(); } else {",
+                  "if (v('AI_MODEL_INBOUND_TOKEN')) pm.request.headers.upsert({key:'Authorization',value:'Bearer '+v('AI_MODEL_INBOUND_TOKEN')});",
+                  "}",
+                  "pm.variables.set(\"SENT_EVENT_ID\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi\", function () { pm.expect(resultBody.status === 'upserted').to.equal(true); });",
+                  "pm.test(\"ID event sesuai permintaan\", function () { pm.expect(resultBody.event_id === pm.variables.get('SENT_EVENT_ID')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — cat.created (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Buat kucing Tersedia dahulu di Express.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.created\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"status\": \"upserted\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "cat.updated",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Perbarui profil kandidat Tersedia di Express terlebih dahulu.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('CAT_CODE') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v('CAT_ID')))) { pm.execution.skipRequest(); } else {",
+                  "if (v('AI_MODEL_INBOUND_TOKEN')) pm.request.headers.upsert({key:'Authorization',value:'Bearer '+v('AI_MODEL_INBOUND_TOKEN')});",
+                  "}",
+                  "pm.variables.set(\"SENT_EVENT_ID\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi\", function () { pm.expect(resultBody.status === 'upserted').to.equal(true); });",
+                  "pm.test(\"ID event sesuai permintaan\", function () { pm.expect(resultBody.event_id === pm.variables.get('SENT_EVENT_ID')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — cat.updated (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Perbarui profil kandidat Tersedia di Express terlebih dahulu.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"status\": \"upserted\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "cat.status_changed",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Ubah status di Express menjadi Diadopsi sebelum mengirim event.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.status_changed\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('CAT_CODE') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v('CAT_ID')))) { pm.execution.skipRequest(); } else {",
+                  "if (v('AI_MODEL_INBOUND_TOKEN')) pm.request.headers.upsert({key:'Authorization',value:'Bearer '+v('AI_MODEL_INBOUND_TOKEN')});",
+                  "}",
+                  "pm.variables.set(\"SENT_EVENT_ID\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi\", function () { pm.expect(resultBody.status === 'removed').to.equal(true); });",
+                  "pm.test(\"ID event sesuai permintaan\", function () { pm.expect(resultBody.event_id === pm.variables.get('SENT_EVENT_ID')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — cat.status_changed (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Ubah status di Express menjadi Diadopsi sebelum mengirim event.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.status_changed\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"status\": \"removed\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "cat.deleted",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Menghapus UUID dari katalog Supabase uji. Tidak menghapus profil di Express.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.deleted\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": null,\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('CAT_CODE') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v('CAT_ID')))) { pm.execution.skipRequest(); } else {",
+                  "if (v('AI_MODEL_INBOUND_TOKEN')) pm.request.headers.upsert({key:'Authorization',value:'Bearer '+v('AI_MODEL_INBOUND_TOKEN')});",
+                  "}",
+                  "pm.variables.set(\"SENT_EVENT_ID\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi\", function () { pm.expect(resultBody.status === 'removed').to.equal(true); });",
+                  "pm.test(\"ID event sesuai permintaan\", function () { pm.expect(resultBody.event_id === pm.variables.get('SENT_EVENT_ID')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — cat.deleted (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Menghapus UUID dari katalog Supabase uji. Tidak menghapus profil di Express.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{SENT_EVENT_ID}}\",\n  \"event\": \"cat.deleted\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": null,\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"status\": \"removed\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04. Input Validation",
+      "description": "Kirim input yang sengaja salah. Request event tidak membawa secret dan harus gagal sebelum handler dijalankan.",
+      "item": [
+        {
+          "name": "Field wajib hilang",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_umur.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan pref_umur\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.adopter.pref_umur')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Field wajib hilang (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_umur.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"missing\",\n      \"loc\": [\n        \"body\",\n        \"adopter\",\n        \"pref_umur\"\n      ],\n      \"msg\": \"Field required\",\n      \"input\": {\n        \"adopter_id\": \"{{ADOPTER_ID}}\",\n        \"pref_ramah\": 4,\n        \"pref_energi\": \"Tenang\",\n        \"jam_ditinggal\": \"5-8\",\n        \"pref_gender\": \"Tidak Ada\",\n        \"ada_anak\": \"Ya\",\n        \"jml_kucing\": \"1-2\",\n        \"pengalaman\": \"Berpengalaman\",\n        \"tipe_hunian\": \"Rumah tapak\",\n        \"lokasi_pemeliharaan\": \"Indoor\"\n      }\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Preferensi energi tidak valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_energi.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Sedang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan pref_energi\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.adopter.pref_energi')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Preferensi energi tidak valid (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_energi.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Sedang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"literal_error\",\n      \"loc\": [\n        \"body\",\n        \"adopter\",\n        \"pref_energi\"\n      ],\n      \"msg\": \"Input should be 'Tenang' or 'Aktif'\",\n      \"input\": \"Sedang\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Skor keramahan di luar batas",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_ramah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 6,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan pref_ramah\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.adopter.pref_ramah')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Skor keramahan di luar batas (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_ramah.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 6,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"less_than_equal\",\n      \"loc\": [\n        \"body\",\n        \"adopter\",\n        \"pref_ramah\"\n      ],\n      \"msg\": \"Input should be less than or equal to 5\",\n      \"input\": 6\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tipe hunian tidak valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.adopter.tipe_hunian.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Hotel\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan tipe_hunian\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.adopter.tipe_hunian')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Tipe hunian tidak valid (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.adopter.tipe_hunian.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Hotel\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"literal_error\",\n      \"loc\": [\n        \"body\",\n        \"adopter\",\n        \"tipe_hunian\"\n      ],\n      \"msg\": \"Input should be 'Rumah tapak', 'Apartemen', 'Kontrakan' or 'Kost'\",\n      \"input\": \"Hotel\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tipe data salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_ramah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": \"4\",\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan pref_ramah\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.adopter.pref_ramah')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Tipe data salah (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.adopter.pref_ramah.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": \"4\",\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"int_type\",\n      \"loc\": [\n        \"body\",\n        \"adopter\",\n        \"pref_ramah\"\n      ],\n      \"msg\": \"Input should be a valid integer\",\n      \"input\": \"4\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Field tambahan top_k",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.top_k.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  },\n  \"top_k\": 3\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan top_k\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.top_k')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Field tambahan top_k (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.top_k.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  },\n  \"top_k\": 3\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"extra_forbidden\",\n      \"loc\": [\n        \"body\",\n        \"top_k\"\n      ],\n      \"msg\": \"Extra inputs are not permitted\",\n      \"input\": 3\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Jenis event tidak valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/events",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.event.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.unknown\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan event\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.event')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — Jenis event tidak valid (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/events",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.event.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.unknown\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"literal_error\",\n      \"loc\": [\n        \"body\",\n        \"event\"\n      ],\n      \"msg\": \"Invalid event\",\n      \"input\": \"cat.unknown\"\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "UUID tidak valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{AI_BASE_URL}}/events",
+              "host": [
+                "{{AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Harus ditolak dengan HTTP 422 pada body.cat_id.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.status_changed\",\n  \"cat_id\": \"bukan-uuid\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Lokasi kesalahan cat_id\", function () { pm.expect(Array.isArray(resultBody.detail) && resultBody.detail.some(e => Array.isArray(e.loc) && e.loc.join('.') === 'body.cat_id')).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity — UUID tidak valid (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{AI_BASE_URL}}/events",
+                  "host": [
+                    "{{AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Harus ditolak dengan HTTP 422 pada body.cat_id.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.status_changed\",\n  \"cat_id\": \"bukan-uuid\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": [\n    {\n      \"type\": \"uuid_parsing\",\n      \"loc\": [\n        \"body\",\n        \"cat_id\"\n      ],\n      \"msg\": \"Invalid UUID\",\n      \"input\": \"bukan-uuid\"\n    }\n  ]\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05. Authentication & Security",
+      "description": "Khusus FastAPI lokal dengan autentikasi aktif. Secret hanya diperlukan untuk uji token salah.",
+      "item": [
+        {
+          "name": "Tanpa webhook secret",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Payload valid, header tidak valid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Pesan autentikasi\", function () { pm.expect(resultBody.detail === 'Webhook secret tidak valid.').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized — Tanpa webhook secret (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Payload valid, header tidak valid.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Webhook secret tidak valid.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Webhook secret salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "invalid-test-secret",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Payload valid, header tidak valid.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Pesan autentikasi\", function () { pm.expect(resultBody.detail === 'Webhook secret tidak valid.').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized — Webhook secret salah (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "invalid-test-secret",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Payload valid, header tidak valid.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Webhook secret tidak valid.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Bearer token salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer invalid-test-token",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "Server uji harus mengaktifkan Bearer token dan menerima secret yang benar.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('AI_MODEL_INBOUND_TOKEN'))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Pesan autentikasi\", function () { pm.expect(resultBody.detail === 'Bearer token tidak valid.').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized — Bearer token salah (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer invalid-test-token",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "Server uji harus mengaktifkan Bearer token dan menerima secret yang benar.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"550e8400-e29b-41d4-a716-446655440000\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"cat_code\": \"BK001\",\n  \"status\": \"Diadopsi\",\n  \"updated_at\": \"2026-12-08T12:00:00.000Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Bearer token tidak valid.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06. Error Handling & Fallback",
+      "description": "Contoh ilustratif, bukan pemicu gangguan. Atur simulasi di server lokal secara terpisah. Periksa log untuk memastikan sumber alasan.",
+      "item": [
+        {
+          "name": "Gemini timeout",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "TEST_SCENARIO = timeout. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'timeout')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "pm.test(\"Jumlah hasil sesuai skenario\", function () { pm.expect(rows.length > 0).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Gemini timeout (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "TEST_SCENARIO = timeout. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Energinya rendah, pas dengan yang kamu cari. Usianya juga masuk kategori dewasa yang kamu pilih.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Gemini HTTP 429",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "TEST_SCENARIO = quota. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'quota')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "pm.test(\"Jumlah hasil sesuai skenario\", function () { pm.expect(rows.length > 0).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Gemini HTTP 429 (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "TEST_SCENARIO = quota. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Energinya rendah, pas dengan yang kamu cari. Usianya juga masuk kategori dewasa yang kamu pilih.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Gemini HTTP 503",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "TEST_SCENARIO = unavailable. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'unavailable')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "pm.test(\"Jumlah hasil sesuai skenario\", function () { pm.expect(rows.length > 0).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Gemini HTTP 503 (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "TEST_SCENARIO = unavailable. Siapkan kondisi pada layanan uji sebelum menekan Send. Pastikan katalog terisi. HTTP 200 saja tidak membuktikan fallback.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": [\n    {\n      \"cat_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"match_score\": 0.7936,\n      \"match_reasons\": [\n        \"Energinya rendah, pas dengan yang kamu cari. Usianya juga masuk kategori dewasa yang kamu pilih.\"\n      ],\n      \"rank_order\": 1\n    }\n  ]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Supabase tidak tersedia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "TEST_SCENARIO = catalog. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'catalog')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Detail kesalahan\", function () { pm.expect(resultBody.detail === 'Katalog kucing sedang tidak bisa diakses.').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "503 Service Unavailable — Supabase tidak tersedia (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "TEST_SCENARIO = catalog. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Katalog kucing sedang tidak bisa diakses.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Feed Express tidak tersedia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/events",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "description": "TEST_SCENARIO = feed. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'feed' && v('ALLOW_TEST_EVENTS') === 'true' && v('AI_WEBHOOK_SECRET') && v('CAT_CODE') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(v('CAT_ID')))) { pm.execution.skipRequest(); } else {",
+                  "if (v('AI_MODEL_INBOUND_TOKEN')) pm.request.headers.upsert({key:'Authorization',value:'Bearer '+v('AI_MODEL_INBOUND_TOKEN')});",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 503', function () { pm.response.to.have.status(503); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Detail kesalahan\", function () { pm.expect(resultBody.detail === 'Sinkronisasi katalog gagal. Coba lagi.').to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "503 Service Unavailable — Feed Express tidak tersedia (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/events",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "description": "TEST_SCENARIO = feed. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"cat.updated\",\n  \"cat_id\": \"{{CAT_ID}}\",\n  \"cat_code\": \"{{CAT_CODE}}\",\n  \"status\": \"Tersedia\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Service Unavailable",
+              "code": 503,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Sinkronisasi katalog gagal. Coba lagi.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Katalog kosong",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+              "host": [
+                "{{TEST_AI_BASE_URL}}"
+              ],
+              "path": [
+                "recommendations"
+              ]
+            },
+            "description": "TEST_SCENARIO = empty. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "const local = /^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(v('TEST_AI_BASE_URL'));",
+                  "if (!(local && v('TEST_SCENARIO') === 'empty')) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar rekomendasi tersedia\", function () { pm.expect(Array.isArray(resultBody.recommendations)).to.equal(true); });",
+                  "const rows = resultBody.recommendations;",
+                  "pm.test(\"UUID valid dan unik\", function () { pm.expect(rows.every(r => typeof r.cat_id === 'string' && /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(r.cat_id)) && new Set(rows.map(r=>r.cat_id.toLowerCase())).size === rows.length).to.equal(true); });",
+                  "pm.test(\"Skor numerik dalam rentang 0–1\", function () { pm.expect(rows.every(r=>Number.isFinite(r.match_score) && r.match_score >= 0 && r.match_score <= 1)).to.equal(true); });",
+                  "pm.test(\"Peringkat berurutan mulai dari 1\", function () { pm.expect(rows.every((r,i)=>r.rank_order === i+1)).to.equal(true); });",
+                  "pm.test(\"Skor diurutkan menurun\", function () { pm.expect(rows.every((r,i)=> !i || rows[i-1].match_score >= r.match_score)).to.equal(true); });",
+                  "pm.test(\"Satu alasan berupa teks terisi\", function () { pm.expect(rows.every(r=>Array.isArray(r.match_reasons) && r.match_reasons.length === 1 && typeof r.match_reasons[0] === 'string' && r.match_reasons[0].trim().length > 0)).to.equal(true); });",
+                  "pm.test(\"Jumlah hasil sesuai skenario\", function () { pm.expect(rows.length === 0).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Katalog kosong (ilustrasi)",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{TEST_AI_BASE_URL}}/recommendations",
+                  "host": [
+                    "{{TEST_AI_BASE_URL}}"
+                  ],
+                  "path": [
+                    "recommendations"
+                  ]
+                },
+                "description": "TEST_SCENARIO = empty. Siapkan kondisi pada layanan uji sebelum menekan Send. ",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"adopter\": {\n    \"adopter_id\": \"{{ADOPTER_ID}}\",\n    \"pref_ramah\": 4,\n    \"pref_energi\": \"Tenang\",\n    \"jam_ditinggal\": \"5-8\",\n    \"pref_gender\": \"Tidak Ada\",\n    \"pref_umur\": \"Dewasa\",\n    \"ada_anak\": \"Ya\",\n    \"jml_kucing\": \"1-2\",\n    \"pengalaman\": \"Berpengalaman\",\n    \"tipe_hunian\": \"Rumah tapak\",\n    \"lokasi_pemeliharaan\": \"Indoor\"\n  }\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"recommendations\": []\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07. Backend Integration",
+      "description": "GET ke Express dengan secret. Periksa tujuan sebelum mengaktifkan ALLOW_FEED_READ.",
+      "item": [
+        {
+          "name": "Semua kucing tersedia",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{BACKEND_BASE_URL}}/api/v1/cats/ai-feed?status=Tersedia",
+              "host": [
+                "{{BACKEND_BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cats",
+                "ai-feed"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "Tersedia"
+                }
+              ]
+            },
+            "description": "Membaca katalog untuk sinkronisasi awal."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "if (!(v('ALLOW_FEED_READ') === 'true' && v('AI_WEBHOOK_SECRET') && /^(https:\\/\\/[a-z0-9.-]+|http:\\/\\/(localhost|127\\.0\\.0\\.1))(:[0-9]+)?$/i.test(v('BACKEND_BASE_URL')))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "const payload = resultBody.data ?? resultBody;",
+                  "const cats = Array.isArray(payload) ? payload : payload.cats;",
+                  "pm.test(\"Format dan jumlah profil\", function () { pm.expect(Array.isArray(cats) && (payload.total_cats == null || payload.total_cats === cats.length)).to.equal(true); });",
+                  "pm.test(\"Status tersedia\", function () { pm.expect(cats.every(c => (c.status || c.status_adopsi) === 'Tersedia')).to.equal(true); });",
+                  "pm.test(\"Identitas dan nama kucing tersedia\", function () { pm.expect(cats.every(c => Boolean((c.id || c.cat_id) && (c.cat_code || c.kucing_id) && (c.name || c.nama)))).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Semua kucing tersedia (ilustrasi)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/cats/ai-feed?status=Tersedia",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cats",
+                    "ai-feed"
+                  ],
+                  "query": [
+                    {
+                      "key": "status",
+                      "value": "Tersedia"
+                    }
+                  ]
+                },
+                "description": "Membaca katalog untuk sinkronisasi awal."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"total_cats\": 1,\n    \"cats\": [\n      {\n        \"id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n        \"cat_code\": \"BK001\",\n        \"name\": \"Milo\",\n        \"status\": \"Tersedia\",\n        \"updated_at\": \"2026-12-08T11:00:00.000Z\",\n        \"friendliness_score\": 4,\n        \"energy_level\": \"Rendah\",\n        \"needs_regular_play\": \"Tidak\",\n        \"gender\": \"Jantan\",\n        \"age_category\": \"Dewasa\",\n        \"compatible_with_kids\": \"Ya\",\n        \"compatible_with_cats\": \"Ya\",\n        \"requires_cat_companion\": \"Tidak\",\n        \"req_experience\": \"Pemula\",\n        \"req_housing\": \"Rumah tapak; Apartemen\",\n        \"req_care_area\": \"Indoor\",\n        \"deceased_date\": null\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Satu kucing berdasarkan UUID atau kode",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "x-ai-webhook-secret",
+                "value": "{{AI_WEBHOOK_SECRET}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{BACKEND_BASE_URL}}/api/v1/cats/ai-feed/{{ID_OR_CODE}}",
+              "host": [
+                "{{BACKEND_BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "cats",
+                "ai-feed",
+                "{{ID_OR_CODE}}"
+              ]
+            },
+            "description": "CAT_ID diprioritaskan. Kosongkan untuk memakai CAT_CODE."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const v = key => pm.variables.get(key);",
+                  "if (!(v('ALLOW_FEED_READ') === 'true' && v('AI_WEBHOOK_SECRET') && /^(https:\\/\\/[a-z0-9.-]+|http:\\/\\/(localhost|127\\.0\\.0\\.1))(:[0-9]+)?$/i.test(v('BACKEND_BASE_URL')) && /^[a-z0-9_-]+$/i.test(v('CAT_ID') || v('CAT_CODE') || ''))) { pm.execution.skipRequest(); } else {",
+                  "pm.variables.set('ID_OR_CODE',v('CAT_ID') || v('CAT_CODE'));",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+                  "pm.test('Respons JSON', function () { pm.response.to.be.json; });",
+                  "const resultBody = pm.response.json();",
+                  "const payload = resultBody.data ?? resultBody;",
+                  "const cats = [payload];",
+                  "pm.test(\"ID atau kode sesuai\", function () { pm.expect([payload.id,payload.cat_id,payload.cat_code,payload.kucing_id].includes(pm.variables.get(\"ID_OR_CODE\"))).to.equal(true); });",
+                  "pm.test(\"Identitas dan nama kucing tersedia\", function () { pm.expect(cats.every(c => Boolean((c.id || c.cat_id) && (c.cat_code || c.kucing_id) && (c.name || c.nama)))).to.equal(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Satu kucing berdasarkan UUID atau kode (ilustrasi)",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "x-ai-webhook-secret",
+                    "value": "{{AI_WEBHOOK_SECRET}}",
+                    "type": "text"
+                  }
+                ],
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/cats/ai-feed/{{ID_OR_CODE}}",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "cats",
+                    "ai-feed",
+                    "{{ID_OR_CODE}}"
+                  ]
+                },
+                "description": "CAT_ID diprioritaskan. Kosongkan untuk memakai CAT_CODE."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"data\": {\n    \"id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n    \"cat_code\": \"BK001\",\n    \"name\": \"Milo\",\n    \"status\": \"Tersedia\",\n    \"updated_at\": \"2026-12-08T11:00:00.000Z\",\n    \"friendliness_score\": 4,\n    \"energy_level\": \"Rendah\",\n    \"needs_regular_play\": \"Tidak\",\n    \"gender\": \"Jantan\",\n    \"age_category\": \"Dewasa\",\n    \"compatible_with_kids\": \"Ya\",\n    \"compatible_with_cats\": \"Ya\",\n    \"requires_cat_companion\": \"Tidak\",\n    \"req_experience\": \"Pemula\",\n    \"req_housing\": \"Rumah tapak; Apartemen\",\n    \"req_care_area\": \"Indoor\",\n    \"deceased_date\": null\n  }\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
