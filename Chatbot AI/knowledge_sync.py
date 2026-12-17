@@ -16,6 +16,7 @@ CATEGORY_BY_SOURCE = {
     "shelters": "FAQ & Umum",
     "articles": "FAQ & Umum",
     "faqs": "FAQ & Umum",
+    "cats": "FAQ & Umum",
 }
 
 DOCUMENT_SOURCES = set(CATEGORY_BY_SOURCE) | {"chatbot_knowledge"}
@@ -114,24 +115,46 @@ class KnowledgeSync:
         self.ai_provider = ai_provider
         self.sync_lock = Lock()
 
-    def apply_event(self, event, knowledge_id):
+    def apply_event(self, event, knowledge_id, *, source=None, doc_id=None):
         knowledge_id = str(UUID(str(knowledge_id)))
 
         # Memproses satu perubahan indeks dan memperbarui snapshot.
         with self.sync_lock:
             index_id = self._find_index_id(knowledge_id)
+            event_index_id = self._event_index_id(source, doc_id, knowledge_id)
+            if index_id is not None and event_index_id is not None and index_id != event_index_id:
+                raise ValueError(f"Sumber event berbeda dengan dokumen yang terindeks: {knowledge_id}")
 
             if event == "knowledge.deleted":
-                if index_id is not None:
-                    self.index.delete(index_id)
+                delete_id = event_index_id or index_id
+                if delete_id is not None:
+                    self.index.delete(delete_id)
                 result = "deleted"
             elif event in ("knowledge.created", "knowledge.updated"):
-                result = self._sync_event_document(knowledge_id, index_id)
+                if source is not None:
+                    result = self._sync_source_document(source, knowledge_id, event_index_id)
+                else:
+                    result = self._sync_event_document(knowledge_id, index_id)
             else:
                 raise ValueError(f"Jenis event knowledge tidak didukung: {event}")
 
             self.index.export_snapshot()
             return result
+
+    def _event_index_id(self, source, doc_id, knowledge_id):
+        if source is None and doc_id is None:
+            return None
+        if source not in DOCUMENT_SOURCES or doc_id != f"{source}:{knowledge_id}":
+            raise ValueError("Sumber atau ID dokumen event tidak valid.")
+        return knowledge_id if source == "chatbot_knowledge" else doc_id
+
+    def _sync_source_document(self, source, knowledge_id, index_id):
+        # Payload baru menyebut sumber sehingga tidak perlu memindai seluruh feed.
+        if source == "chatbot_knowledge":
+            entry = self.backend.get(knowledge_id)
+        else:
+            entry = self.backend.documents(source).get(index_id)
+        return self._sync_document(index_id, entry)
 
     def _find_index_id(self, knowledge_id):
         # Mencocokkan UUID dari event dengan ID yang tersimpan di indeks.

@@ -68,12 +68,14 @@ Contoh request JSON
 {
   "event_id": "65f0eae8-3ca8-4d38-9d12-bcfc21f079c4",
   "event": "knowledge.updated",
+  "source": "cats",
+  "doc_id": "cats:8ce599f6-50a4-4d60-83fc-7aab98cd20c3",
   "knowledge_id": "8ce599f6-50a4-4d60-83fc-7aab98cd20c3",
   "updated_at": "2026-12-14T10:00:00Z"
 }
 ```
 
-Express membuat `event_id` untuk setiap perubahan. `knowledge_id` adalah UUID dokumen di Express. Untuk dokumen dengan `doc_id` seperti `menus:<uuid>`, kirim bagian UUID saja. `updated_at` di payload wajib menyertakan zona waktu. FastAPI membandingkan revisi dari dokumen terbaru yang dibaca dari Express dengan revisi di indeks.
+Express membuat `event_id` untuk setiap perubahan. `knowledge_id` adalah UUID dokumen di Express. `source` dan `doc_id` harus dikirim bersama; `doc_id` harus berbentuk `<source>:<knowledge_id>`. Sumber yang didukung adalah `site_settings`, `chatbot_knowledge`, `menus`, `promos`, `shelters`, `articles`, `faqs`, dan `cats`. Payload lama tanpa `source` dan `doc_id` masih diterima. `updated_at` di payload wajib menyertakan zona waktu. FastAPI membandingkan revisi dari dokumen terbaru yang dibaca dari Express dengan revisi di indeks.
 
 | Event | Tindakan FastAPI |
 |---|---|

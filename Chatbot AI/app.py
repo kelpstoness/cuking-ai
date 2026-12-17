@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints
+from pydantic import AwareDatetime, BaseModel, ConfigDict, StringConstraints, model_validator
 
 from config import Settings
 from intent import IntentClassifier, load_intent_classifier
@@ -39,8 +39,21 @@ class KnowledgeEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     event_id: UUID
     event: Literal["knowledge.created", "knowledge.updated", "knowledge.deleted"]
+    source: Literal[
+        "site_settings", "chatbot_knowledge", "menus", "promos", "shelters", "articles", "faqs", "cats"
+    ] | None = None
+    doc_id: str | None = None
     knowledge_id: UUID
     updated_at: AwareDatetime
+
+    @model_validator(mode="after")
+    def validate_document_source(self):
+        # Payload lama tanpa source tetap diterima, sedangkan payload baru harus konsisten.
+        if (self.source is None) != (self.doc_id is None):
+            raise ValueError("source dan doc_id harus dikirim bersama.")
+        if self.source is not None and self.doc_id != f"{self.source}:{self.knowledge_id}":
+            raise ValueError("doc_id tidak sesuai dengan source dan knowledge_id.")
+        return self
 
 
 class KnowledgeEventResult(BaseModel):
@@ -166,7 +179,12 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
 
         # Memproses event dan mencatat hasil setelah indeks serta snapshot siap.
         try:
-            result = sync.apply_event(body.event, str(body.knowledge_id))
+            result = sync.apply_event(
+                body.event,
+                str(body.knowledge_id),
+                source=body.source,
+                doc_id=body.doc_id,
+            )
         except Exception as exc:
             logger.warning(
                 "Sinkronisasi gagal: event_id=%s knowledge_id=%s error=%s",

@@ -93,7 +93,7 @@ class KnowledgeSyncTests(unittest.TestCase):
         if request.url.path == "/api/v1/rag/documents":
             source = request.url.params.get("sources")
             self.feed_requests.append(source)
-            documents = [self.menu] if self.menu and source in (None, "menus") else []
+            documents = [self.menu] if self.menu and source in (None, self.menu["source"]) else []
             return httpx.Response(200, json={"success": True, "data": {
                 "sources_included": [source] if source else sorted(DOCUMENT_SOURCES),
                 "total_documents": len(documents),
@@ -261,6 +261,38 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.send_event(self.event("knowledge.deleted"), "deleted")
         self.assertEqual(self.feed_requests, [None, "menus"])
         self.assertEqual(self.index.ids(), [])
+
+    def test_cat_event_uses_declared_source_and_is_available_to_chat(self):
+        self.entry = None
+        index_id = f"cats:{self.knowledge_id}"
+        self.menu = {
+            "doc_id": index_id,
+            "source": "cats",
+            "title": "Kucing Bilik Kucing: Petsy (BK001)",
+            "content": "Nama Kucing: Petsy. Status Adopsi: Tersedia.",
+            "metadata": {"updated_at": "2026-12-13T10:00:00Z"},
+        }
+        payload = {
+            **self.event("knowledge.created"),
+            "source": "cats",
+            "doc_id": index_id,
+        }
+
+        self.send_event(payload, "indexed")
+        self.assertEqual(self.feed_requests, ["cats"])
+        answer = self.chat()
+        self.assertEqual(answer["status"], "answered")
+        self.assertEqual(answer["sources"][0]["id"], index_id)
+
+    def test_event_rejects_doc_id_that_does_not_match_source(self):
+        payload = {
+            **self.event("knowledge.updated"),
+            "source": "cats",
+            "doc_id": f"menus:{self.knowledge_id}",
+        }
+        response = self.client.post("/events", headers=AUTH, json=payload)
+        self.assertEqual(response.status_code, 422, response.text)
+        self.assertEqual(response.json()["error"]["code"], "VALIDATION_ERROR")
 
 
 class StartupSyncTests(unittest.TestCase):
