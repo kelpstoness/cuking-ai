@@ -28,7 +28,7 @@ CATEGORY_BY_SOURCE = {
     "shelters": "FAQ & Umum",
     "articles": "FAQ & Umum",
     "faqs": "FAQ & Umum",
-    "cats": "FAQ & Umum",
+    "cats": "Panduan Adopsi",
 }
 
 DOCUMENT_SOURCES = set(CATEGORY_BY_SOURCE) | {"chatbot_knowledge"}

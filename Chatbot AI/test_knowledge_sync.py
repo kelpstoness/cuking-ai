@@ -283,9 +283,13 @@ class KnowledgeSyncTests(unittest.TestCase):
 
         self.send_event(payload, "indexed")
         self.assertEqual(self.feed_requests, ["cats"])
+        self.assertEqual(self.rows[index_id]["category"], "Panduan Adopsi")
+        # Respons profil kucing tetap memakai kategori bisnis yang benar selama migrasi indeks lama.
+        self.rows[index_id]["category"] = "FAQ & Umum"
         answer = self.chat()
         self.assertEqual(answer["status"], "answered")
         self.assertEqual(answer["sources"][0]["id"], index_id)
+        self.assertEqual(answer["category"], "Panduan Adopsi")
 
     def test_event_rejects_doc_id_that_does_not_match_source(self):
         payload = {
