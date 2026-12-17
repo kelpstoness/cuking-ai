@@ -9,7 +9,8 @@ import httpx
 from rag import KnowledgeEntry
 
 
-logger = logging.getLogger(__name__)
+# Logger ikut handler uvicorn supaya baris INFO sinkronisasi muncul di docker logs.
+logger = logging.getLogger("uvicorn.error").getChild(__name__)
 
 DOCUMENTS_ENDPOINT = "/api/v1/rag/documents"
 KNOWLEDGE_ENDPOINT = "/api/v1/rag/knowledge"
