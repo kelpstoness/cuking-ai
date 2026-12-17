@@ -1,5 +1,7 @@
 import json
+import time
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
@@ -15,6 +17,7 @@ from rag import ANSWER_PROMPT, SCOPE_PROMPT, VECTOR_DIMENSIONS, Chatbot, VectorI
 
 
 AUTH = {"Authorization": "Bearer token-uji"}
+WIB = timezone(timedelta(hours=7))
 
 
 class FakeAIProvider:
@@ -294,6 +297,14 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.assertEqual(response.status_code, 422, response.text)
         self.assertEqual(response.json()["error"]["code"], "VALIDATION_ERROR")
 
+    def test_health_reports_last_sync_at_after_event(self):
+        health = self.client.get("/health").json()
+        self.assertEqual(health["status"], "ok")
+        self.assertIsNone(health["last_sync_at"])
+
+        self.send_event(self.event("knowledge.created"), "indexed")
+        self.assertIsNotNone(self.client.get("/health").json()["last_sync_at"])
+
 
 class StartupSyncTests(unittest.TestCase):
     def test_toggle_only_controls_startup_reconciliation(self):
@@ -317,6 +328,290 @@ class StartupSyncTests(unittest.TestCase):
                         })
                         self.assertEqual(response.status_code, 200, response.text)
                         sync.apply_event.assert_called_once()
+
+
+class ReconcileTests(unittest.TestCase):
+    def setUp(self):
+        self.folder = Path(self.enterContext(TemporaryDirectory()))
+        self.rows = {}
+        self.feed = []
+        self.sources = sorted(DOCUMENT_SOURCES)
+        self.feed_fail = False
+        settings = SimpleNamespace(
+            source="backend", inbound_token="token-uji", timeout=12,
+            embedding_model="text-embedding-3-small", vector_path=self.folder,
+        )
+        supabase_http = self.enterContext(httpx.Client(
+            base_url="https://supabase.test",
+            headers={"apikey": "supabase-uji"},
+            transport=httpx.MockTransport(self.mock_supabase),
+            trust_env=False,
+        ))
+        self.index = VectorIndex(settings, client=supabase_http)
+        express_http = self.enterContext(httpx.Client(
+            base_url="http://express.test",
+            headers={"x-rag-webhook-secret": "secret-uji"},
+            transport=httpx.MockTransport(self.mock_express),
+            trust_env=False,
+        ))
+        self.backend = WebsiteBackend("http://express.test", "secret-uji", client=express_http)
+        self.ai_provider = FakeAIProvider()
+        self.sync = KnowledgeSync(self.backend, self.index, self.ai_provider)
+
+    def mock_express(self, request):
+        self.assertEqual(request.headers["x-rag-webhook-secret"], "secret-uji")
+        path = request.url.path
+        if path == "/api/v1/rag/documents":
+            if self.feed_fail:
+                return httpx.Response(500, json={"success": False})
+            source = request.url.params.get("sources")
+            documents = [row for row in self.feed if source is None or row["source"] == source]
+            return httpx.Response(200, json={"success": True, "data": {
+                "sources_included": [source] if source else self.sources,
+                "total_documents": len(documents),
+                "documents": documents,
+            }})
+        return httpx.Response(404, json={"success": False, "message": "Knowledge not found"})
+
+    def mock_supabase(self, request):
+        self.assertEqual(request.headers["apikey"], "supabase-uji")
+        self.assertEqual(request.url.path, "/rest/v1/chatbot_documents")
+        params = request.url.params
+        predicate = params.get("document_id", "")
+
+        if request.method == "POST":
+            row = json.loads(request.content)
+            self.assertEqual(row["knowledge_source"], "backend")
+            self.assertEqual(json.loads(row["embedding"]), self.ai_provider.vector)
+            self.rows[row["document_id"]] = row
+            return httpx.Response(201)
+
+        if request.method == "DELETE":
+            self.assertTrue(predicate.startswith("eq."))
+            self.rows.pop(predicate[3:], None)
+            return httpx.Response(204)
+
+        self.assertEqual(request.method, "GET")
+        columns = params["select"].split(",")
+        if predicate.startswith("eq."):
+            ids = [predicate[3:]]
+        elif predicate.startswith("in."):
+            ids = json.loads("[" + predicate[4:-1] + "]")
+        else:
+            ids = sorted(self.rows)
+        rows = [self.rows[key] for key in ids if key in self.rows]
+        offset = int(params.get("offset", 0))
+        limit = int(params.get("limit", len(rows) or 1))
+        return httpx.Response(200, json=[
+            {column: row[column] for column in columns} for row in rows[offset:offset + limit]
+        ])
+
+    def menu(self, menu_id, price="Rp17.000", updated_at="2026-12-13T10:00:00Z"):
+        return {
+            "doc_id": f"menus:{menu_id}", "source": "menus",
+            "title": "Menu Kafe: Es Kopi Uji", "content": f"Harga: {price}.",
+            "metadata": {"category": "Minuman", "updated_at": updated_at},
+        }
+
+    def promo(self, promo_id, title, end_date, updated_at="2026-12-13T10:00:00Z"):
+        return {
+            "doc_id": f"promos:{promo_id}", "source": "promos",
+            "title": f"Promo Kafe: {title}", "content": f"Judul Promo: {title}.",
+            "metadata": {
+                "start_date": "2026-01-01T00:00:00.000Z", "end_date": end_date,
+                "is_active": True, "updated_at": updated_at,
+            },
+        }
+
+    def cat_doc(self, name, status, updated_at="2026-12-13T10:00:00Z"):
+        cat_id = str(uuid4())
+        return {
+            "doc_id": f"cats:{cat_id}", "source": "cats",
+            "title": f"Kucing Bilik Kucing: {name} (BK001)",
+            "content": f"Nama Kucing: {name} (BK001).\nStatus Adopsi: {status}.",
+            "metadata": {"status": status, "updated_at": updated_at},
+        }
+
+    def test_price_change_reindexes_and_unchanged_round_skips_embedding(self):
+        menu_id = str(uuid4())
+        self.feed = [self.menu(menu_id)]
+        result = self.sync.reconcile()
+        self.assertEqual(result, {"added": 1, "updated": 0, "deleted": 0})
+        self.assertIn("Rp17.000", self.rows[f"menus:{menu_id}"]["content"])
+        self.assertEqual(self.ai_provider.document_calls, 1)
+
+        self.feed = [self.menu(menu_id, price="Rp19.000", updated_at="2026-12-13T11:00:00Z")]
+        result = self.sync.reconcile()
+        self.assertEqual(result, {"added": 0, "updated": 1, "deleted": 0})
+        self.assertIn("Rp19.000", self.rows[f"menus:{menu_id}"]["content"])
+        self.assertEqual(self.ai_provider.document_calls, 2)
+
+        calls_before = self.ai_provider.document_calls
+        result = self.sync.reconcile()
+        self.assertEqual(result, {"added": 0, "updated": 0, "deleted": 0})
+        self.assertEqual(self.ai_provider.document_calls, calls_before)
+
+    def test_removed_menu_leaves_index(self):
+        keep_id, drop_id = str(uuid4()), str(uuid4())
+        self.feed = [self.menu(keep_id), self.menu(drop_id, price="Rp21.000")]
+        self.sync.reconcile()
+        self.assertIn(f"menus:{drop_id}", self.rows)
+
+        self.feed = [self.menu(keep_id)]
+        result = self.sync.reconcile()
+        self.assertEqual(result["deleted"], 1)
+        self.assertNotIn(f"menus:{drop_id}", self.rows)
+        self.assertIn(f"menus:{keep_id}", self.rows)
+
+    def test_content_change_with_same_updated_at_is_applied(self):
+        menu_id = str(uuid4())
+        self.feed = [self.menu(menu_id)]
+        self.sync.reconcile()
+
+        self.feed = [self.menu(menu_id, price="Rp25.000")]
+        result = self.sync.reconcile()
+        self.assertEqual(result["updated"], 1)
+        self.assertIn("Rp25.000", self.rows[f"menus:{menu_id}"]["content"])
+
+    def test_empty_feed_keeps_existing_index(self):
+        menu_id = str(uuid4())
+        self.feed = [self.menu(menu_id)]
+        self.sync.reconcile()
+        before = dict(self.rows)
+        self.assertIn(f"menus:{menu_id}", before)
+
+        self.feed = []
+        result = self.sync.reconcile()
+        self.assertEqual(result, {"added": 0, "updated": 0, "deleted": 0})
+        self.assertEqual(set(self.rows), set(before))
+
+    def test_expired_promo_leaves_index_and_promo_ending_today_stays(self):
+        today = datetime.now(WIB).date()
+        yesterday = (today - timedelta(days=1)).isoformat()
+        active_id, expired_id = str(uuid4()), str(uuid4())
+        menu_id = str(uuid4())
+        self.feed = [
+            self.menu(menu_id),
+            self.promo(active_id, "Promo Hari Ini", f"{today.isoformat()}T00:00:00.000Z"),
+            self.promo(expired_id, "Promo Kemarin", f"{yesterday}T00:00:00.000Z"),
+        ]
+        result = self.sync.reconcile()
+        self.assertEqual(result["added"], 2)
+        self.assertIn(f"promos:{active_id}", self.rows)
+        self.assertNotIn(f"promos:{expired_id}", self.rows)
+
+        self.feed = [
+            self.menu(menu_id),
+            self.promo(active_id, "Promo Hari Ini", f"{yesterday}T00:00:00.000Z",
+                       updated_at="2026-12-13T12:00:00Z"),
+        ]
+        result = self.sync.reconcile()
+        self.assertEqual(result["deleted"], 1)
+        self.assertNotIn(f"promos:{active_id}", self.rows)
+
+    def test_cat_status_change_updates_cat_and_summary(self):
+        cat = self.cat_doc("Merry", "Tersedia")
+        self.feed = [self.menu(str(uuid4())), cat]
+        self.sync.reconcile()
+        cat_key = cat["doc_id"]
+        self.assertIn("Status Adopsi: Tersedia", self.rows[cat_key]["content"])
+        summary_key = next(key for key in self.rows if key.startswith("cats_summary:"))
+        self.assertIn("Tersedia (1): Merry", self.rows[summary_key]["content"])
+        self.assertEqual(self.rows[cat_key]["category"], "FAQ & Umum")
+
+        cat["content"] = "Nama Kucing: Merry (BK001).\nStatus Adopsi: Dalam proses."
+        cat["metadata"]["updated_at"] = "2026-12-13T13:00:00Z"
+        result = self.sync.reconcile()
+        self.assertGreaterEqual(result["updated"], 2)
+        self.assertIn("Status Adopsi: Dalam proses", self.rows[cat_key]["content"])
+        self.assertIn("Dalam proses (1): Merry", self.rows[summary_key]["content"])
+        self.assertIn("Tersedia (0): -", self.rows[summary_key]["content"])
+
+    def test_cat_removed_from_feed_leaves_index(self):
+        cat = self.cat_doc("Merry", "Tersedia")
+        menu_id = str(uuid4())
+        self.feed = [self.menu(menu_id), cat]
+        self.sync.reconcile()
+        cat_keys = {key for key in self.rows if key.startswith(("cats:", "cats_summary:"))}
+        self.assertEqual(len(cat_keys), 2)
+
+        self.feed = [self.menu(menu_id)]
+        result = self.sync.reconcile()
+        self.assertEqual(result["deleted"], 2)
+        self.assertFalse(cat_keys & set(self.rows))
+        self.assertIn(f"menus:{menu_id}", self.rows)
+
+    def test_failed_round_keeps_existing_index(self):
+        menu_id = str(uuid4())
+        self.feed = [self.menu(menu_id)]
+        self.sync.reconcile()
+        before = dict(self.rows)
+
+        self.feed_fail = True
+        with self.assertRaises(Exception):
+            self.sync.reconcile()
+        self.assertEqual(set(self.rows), set(before))
+        self.assertEqual(self.rows[f"menus:{menu_id}"]["content"], "Harga: Rp17.000.")
+
+    def test_unknown_source_is_skipped_without_failing_sync(self):
+        menu_id = str(uuid4())
+        self.sources = sorted(DOCUMENT_SOURCES | {"panduan_baru"})
+        self.feed = [
+            self.menu(menu_id),
+            {
+                "doc_id": f"panduan_baru:{uuid4()}", "source": "panduan_baru",
+                "title": "Panduan Baru", "content": "Isi panduan baru.",
+                "metadata": {"updated_at": "2026-12-13T10:00:00Z"},
+            },
+        ]
+        result = self.sync.reconcile()
+        self.assertEqual(result["added"], 1)
+        self.assertEqual(list(self.rows), [f"menus:{menu_id}"])
+
+
+class PeriodicSyncTests(unittest.TestCase):
+    def test_failed_round_is_retried_on_the_next_round(self):
+        calls = {"count": 0}
+
+        def reconcile():
+            calls["count"] += 1
+            if calls["count"] == 1:
+                raise RuntimeError("gagal")
+            return {"added": 0, "updated": 0, "deleted": 0}
+
+        sync = Mock()
+        sync.reconcile.side_effect = reconcile
+        settings = SimpleNamespace(
+            source="backend", inbound_token="token-uji", reconcile_on_startup=False, sync_interval=0.01,
+            backend_url="http://express.test", backend_token="secret-uji",
+        )
+        with patch.multiple(
+            "app", GeminiProvider=Mock(), OpenAIProvider=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
+            KnowledgeSync=Mock(return_value=sync),
+        ):
+            with TestClient(create_app(settings=settings, classify_intent=lambda _: "FAQ & Umum")) as client:
+                deadline = time.time() + 3
+                while calls["count"] < 2 and time.time() < deadline:
+                    time.sleep(0.01)
+                self.assertGreaterEqual(calls["count"], 2)
+                health = client.get("/health").json()
+                self.assertEqual(health["status"], "ok")
+                self.assertIsNotNone(health["last_sync_at"])
+
+    def test_zero_interval_disables_periodic_sync(self):
+        sync = Mock()
+        sync.reconcile.return_value = {"added": 0, "updated": 0, "deleted": 0}
+        settings = SimpleNamespace(
+            source="backend", inbound_token="token-uji", reconcile_on_startup=False, sync_interval=0,
+            backend_url="http://express.test", backend_token="secret-uji",
+        )
+        with patch.multiple(
+            "app", GeminiProvider=Mock(), OpenAIProvider=Mock(), VectorIndex=Mock(), WebsiteBackend=Mock(),
+            KnowledgeSync=Mock(return_value=sync),
+        ):
+            with TestClient(create_app(settings=settings, classify_intent=lambda _: "FAQ & Umum")):
+                time.sleep(0.05)
+                self.assertEqual(sync.reconcile.call_count, 0)
 
 
 if __name__ == "__main__":

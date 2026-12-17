@@ -21,6 +21,20 @@ def _positive_seconds(name: str, default: float) -> float:
     return value
 
 
+def _non_negative_seconds(name: str, default: float) -> float:
+    # Nilai 0 berarti fitur dimatikan, jadi nol diterima di sini.
+    raw = os.getenv(name, "").strip()
+    if not raw:
+        return default
+    try:
+        value = float(raw)
+    except ValueError as exc:
+        raise ValueError(f"{name} harus berupa angka detik.") from exc
+    if value < 0:
+        raise ValueError(f"{name} tidak boleh negatif.")
+    return value
+
+
 @dataclass(frozen=True)
 class Settings:
     openai_api_key: str
@@ -40,6 +54,7 @@ class Settings:
     timeout: float = 30.0
     request_timeout: float = 12.0
     reconcile_on_startup: bool = True
+    sync_interval: float = 60.0
 
     @classmethod
     def load(cls, *, source: str | None = None):
@@ -57,6 +72,7 @@ class Settings:
 
         timeout = _positive_seconds("CHATBOT_CHAT_TIMEOUT", 30.0)
         request_timeout = _positive_seconds("OPENAI_REQUEST_TIMEOUT", _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0))
+        sync_interval = _non_negative_seconds("CHATBOT_SYNC_INTERVAL_SECONDS", 60.0)
         fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "")
         gemini_fallback_models = tuple(
             dict.fromkeys(model.strip() for model in fallback_raw.split(",") if model.strip())
@@ -85,6 +101,7 @@ class Settings:
             timeout=timeout,
             request_timeout=request_timeout,
             reconcile_on_startup=reconcile_value == "true",
+            sync_interval=sync_interval,
         )
 
         # Memeriksa konfigurasi Supabase, OpenAI, Gemini, dan Express sebelum aplikasi dimulai.
