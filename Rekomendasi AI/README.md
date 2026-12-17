@@ -21,7 +21,9 @@ Layanan **FastAPI** untuk proyek Capstone Asah 2026 tim **A26-CS044** ini mengur
 
 ## 1. Masalah dan fitur utama
 
-Calon adopter perlu membandingkan banyak profil kucing untuk menemukan kandidat yang sesuai dengan preferensi mereka, kondisi rumah, dan pengalaman merawat kucing. Model ini membantu proses tersebut dengan memberi skor kecocokan dan mengurutkan kucing yang tersedia. Aplikasi dapat menampilkan alasan singkat untuk membantu calon adopter memahami hasilnya.
+Calon adopter perlu membandingkan banyak profil kucing untuk menemukan kandidat yang sesuai dengan preferensi, kondisi rumah, dan pengalaman mereka merawat kucing. Di Bilik Kucing, pengelola juga harus mencocokkan jawaban setiap calon adopter di Google Form dengan kebutuhan masing-masing kucing secara manual.
+
+Untuk memudahkan proses ini, sistem memberi skor kecocokan dan mengurutkan kucing yang tersedia untuk setiap calon adopter. Aplikasi juga menampilkan alasan singkat agar calon adopter memahami mengapa kucing tersebut masuk dalam rekomendasi.
 
 - **Rekomendasi personal.** Satu permintaan berisi ID dan sepuluh jawaban calon adopter. Layanan membandingkannya dengan setiap kucing di katalog.
 - **Alasan kecocokan.** Pengguna mendapat penjelasan singkat tentang aspek yang sesuai, misalnya tingkat energi dan kondisi tempat tinggal.
@@ -240,9 +242,13 @@ Simpan rahasia di server. Jangan sertakan `.env` dalam commit, contoh permintaan
 
 ## 7. Menjalankan layanan
 
-Pilih salah satu cara dari folder `Rekomendasi AI`.
+### Swagger online (Hugging Face Spaces)
+
+Buka [Swagger online Bilik Kucing](https://krzpztrk-rekomendasi-kucing.hf.space/docs) untuk melihat dokumentasi dan mencoba API tanpa instalasi lokal. Untuk menguji rekomendasi, pilih `POST /recommendations`, klik **Try it out**, lalu gunakan [contoh permintaan](KONTRAK-API.md#post-recommendations) dan klik **Execute**.
 
 ### Python lokal
+
+Jalankan perintah berikut dari folder `Rekomendasi AI` setelah mengaktifkan virtual environment.
 
 ```powershell
 python -m uvicorn app:app --env-file .env --host 127.0.0.1 --port 8000
@@ -251,6 +257,8 @@ python -m uvicorn app:app --env-file .env --host 127.0.0.1 --port 8000
 Buka [Swagger lokal](http://127.0.0.1:8000/docs). Pertahankan `preprocessor.py` bersama `best_model.joblib` karena joblib memerlukan definisi kelas saat memuat pipeline.
 
 ### Docker
+
+Jalankan kedua perintah berikut dari folder `Rekomendasi AI`.
 
 ```powershell
 docker build -t bilik-rekomendasi .
