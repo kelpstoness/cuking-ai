@@ -14,6 +14,7 @@ logger = logging.getLogger("uvicorn.error").getChild(__name__)
 
 DOCUMENTS_ENDPOINT = "/api/v1/rag/documents"
 KNOWLEDGE_ENDPOINT = "/api/v1/rag/knowledge"
+SITE_SETTINGS_ENDPOINT = "/api/v1/site-settings"
 WIB = timezone(timedelta(hours=7))
 CATS_PREFIX = "cats:"
 CATS_SUMMARY_PREFIX = "cats_summary:"
@@ -90,6 +91,22 @@ class WebsiteBackend:
             headers={"x-rag-webhook-secret": secret},
             timeout=httpx.Timeout(6.0, connect=2.0),
         )
+
+    def admin_whatsapp_number(self) -> str | None:
+        try:
+            response = self.client.get(SITE_SETTINGS_ENDPOINT, timeout=2.0)
+            response.raise_for_status()
+            payload = response.json()
+        except (httpx.HTTPError, ValueError):
+            return None
+
+        if not isinstance(payload, dict) or payload.get("success") is not True:
+            return None
+        settings = payload.get("data")
+        number = settings.get("whatsapp_number") if isinstance(settings, dict) else None
+        if isinstance(number, str):
+            return number.strip() or None
+        return None
 
     def documents(self, source=None):
         # Mengambil feed lengkap atau feed dari satu sumber.

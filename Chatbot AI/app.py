@@ -108,12 +108,19 @@ def create_app(settings=None, *, chatbot=None, knowledge_sync=None, classify_int
                 ai_provider = FallbackProvider(openai_provider, gemini)
                 index = VectorIndex(config)
 
+            if config.source == "backend" and (chatbot is None or needs_sync):
+                backend = WebsiteBackend(config.backend_url, config.backend_token)
+
             if chatbot is None:
                 classifier = classify_intent if classify_intent is not None else load_intent_classifier()
-                service.state.chatbot = Chatbot(ai_provider, index, classify_intent=classifier)
+                service.state.chatbot = Chatbot(
+                    ai_provider,
+                    index,
+                    classify_intent=classifier,
+                    get_admin_whatsapp=backend.admin_whatsapp_number if backend is not None else None,
+                )
 
             if needs_sync:
-                backend = WebsiteBackend(config.backend_url, config.backend_token)
                 service.state.knowledge_sync = KnowledgeSync(backend, index, ai_provider)
 
                 # Menjalankan sinkronisasi penuh jika diaktifkan.
