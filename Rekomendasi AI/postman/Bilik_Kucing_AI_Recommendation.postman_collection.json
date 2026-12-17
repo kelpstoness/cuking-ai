@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Bilik Kucing — AI Recommendation API",
-    "description": "Koleksi API rekomendasi tim A26-CS044. Jalankan 01, 02 dan 04 untuk pengujian publik dengan data fiktif. 02 dapat memakai kuota Gemini. Folder lainnya memerlukan konfigurasi. Semua saved examples bersifat ilustratif. Lihat postman/README.md dan KONTRAK-API.md.",
+    "description": "# Bilik Kucing — Cat Cafe & Eatery (AI Recommendation API)\n\nKoleksi dokumentasi dan pengujian endpoint **API Rekomendasi Adopsi Bilik Kucing** (FastAPI, XGBoost, Supabase, dan Gemini). Koleksi mencakup rekomendasi, validasi input, sinkronisasi katalog, dan penanganan kegagalan.\n\n## Variabel Environment / Collection\n\n- `{{AI_BASE_URL}}` — URL layanan rekomendasi. Bawaan `https://krzpztrk-rekomendasi-kucing.hf.space`.\n- `{{TEST_AI_BASE_URL}}` — URL layanan lokal untuk pengujian webhook dan simulasi kegagalan. Bawaan `http://127.0.0.1:8000`.\n- `{{BACKEND_BASE_URL}}` — URL dasar Express untuk membaca feed katalog, tanpa akhiran `/api/v1`.\n- `{{ADOPTER_ID}}` — ID adopter fiktif untuk pengujian rekomendasi. Bawaan `U001`.\n- `{{CAT_ID}}` / `{{CAT_CODE}}` — UUID dan kode kucing uji untuk webhook atau pencarian profil di feed Express.\n- `{{AI_WEBHOOK_SECRET}}` — Nilai header `x-ai-webhook-secret` untuk webhook dan feed Express. Isi di environment privat.\n- `{{AI_MODEL_INBOUND_TOKEN}}` — Token webhook opsional. Isi token mentah di environment privat.\n- `{{ALLOW_TEST_EVENTS}}` — Izin menjalankan pengujian webhook di layanan lokal. Bawaan `false`.\n- `{{ALLOW_FEED_READ}}` — Izin mengirim permintaan ke feed Express. Bawaan `false`.\n- `{{TEST_SCENARIO}}` — Skenario kegagalan yang sudah disiapkan di layanan uji. Kosong secara default.\n- `{{EXPECTED_CAT_COUNT}}` — Jumlah kandidat yang diharapkan. Opsional untuk pengujian rekomendasi.\n\n[Panduan Postman](https://github.com/kelpstoness/cuking-ai/blob/main/Rekomendasi%20AI/postman/README.md) · [Kontrak API](https://github.com/kelpstoness/cuking-ai/blob/main/Rekomendasi%20AI/KONTRAK-API.md) · [Swagger online](https://krzpztrk-rekomendasi-kucing.hf.space/docs)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "auth": {
@@ -83,7 +83,7 @@
   ],
   "item": [
     {
-      "name": "01. Health Check",
+      "name": "Health Check",
       "description": "Periksa layanan tanpa menjalankan prediksi.",
       "item": [
         {
@@ -163,7 +163,7 @@
       ]
     },
     {
-      "name": "02. Recommendations",
+      "name": "Recommendations",
       "description": "Lima profil fiktif. Katalog kosong tetap valid jika EXPECTED_CAT_COUNT tidak diisi.",
       "item": [
         {
@@ -719,7 +719,7 @@
       ]
     },
     {
-      "name": "03. Catalog Synchronization",
+      "name": "Catalog Synchronization",
       "description": "Mengubah katalog lokal. Jalankan satu per satu setelah menyiapkan status di Express uji.",
       "item": [
         {
@@ -1233,7 +1233,7 @@
       ]
     },
     {
-      "name": "04. Input Validation",
+      "name": "Input Validation",
       "description": "Kirim input yang sengaja salah. Request event tidak membawa secret dan harus gagal sebelum handler dijalankan.",
       "item": [
         {
@@ -2055,7 +2055,7 @@
       ]
     },
     {
-      "name": "05. Authentication & Security",
+      "name": "Authentication & Security",
       "description": "Khusus FastAPI lokal dengan autentikasi aktif. Secret hanya diperlukan untuk uji token salah.",
       "item": [
         {
@@ -2430,7 +2430,7 @@
       ]
     },
     {
-      "name": "06. Error Handling & Fallback",
+      "name": "Error Handling & Fallback",
       "description": "Contoh ilustratif, bukan pemicu gangguan. Atur simulasi di server lokal secara terpisah. Periksa log untuk memastikan sumber alasan.",
       "item": [
         {
@@ -3154,7 +3154,7 @@
       ]
     },
     {
-      "name": "07. Backend Integration",
+      "name": "Backend Integration",
       "description": "GET ke Express dengan secret. Periksa tujuan sebelum mengaktifkan ALLOW_FEED_READ.",
       "item": [
         {

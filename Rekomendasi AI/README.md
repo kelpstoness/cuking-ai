@@ -387,7 +387,7 @@ Kedua permintaan GET memakai header `x-ai-webhook-secret`.
 
 ### Pengujian dengan Postman
 
-[Unduh Postman Collection v2.1](postman/Bilik_Kucing_AI_Recommendation.postman_collection.json) dan pilih **Import** di Postman. Mulai dari **01. Health Check**, lalu coba **02. Recommendations** dan **04. Input Validation**. Koleksi menyediakan 29 request, contoh respons ilustratif, dan pemeriksaan otomatis.
+[Unduh Postman Collection v2.1](postman/Bilik_Kucing_AI_Recommendation.postman_collection.json) dan pilih **Import** di Postman. Mulai dari **Health Check**, lalu coba **Recommendations** dan **Input Validation**. Koleksi menyediakan 29 request, contoh respons ilustratif, dan pemeriksaan otomatis.
 
 Secara default, Runner melewati pengujian webhook, autentikasi, simulasi gangguan, dan akses feed Express. Ikuti [panduan konfigurasi dan pengujian Postman](postman/README.md) sebelum mengaktifkannya. Gunakan katalog khusus uji untuk webhook karena event dapat mengubah data Supabase.
 
