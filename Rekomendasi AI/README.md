@@ -23,7 +23,7 @@ Layanan **FastAPI** untuk proyek Capstone Asah 2026 tim **A26-CS044** ini mengur
 
 Calon adopter perlu membandingkan banyak profil kucing untuk menemukan kandidat yang sesuai dengan preferensi, kondisi rumah, dan pengalaman mereka merawat kucing. Di Bilik Kucing, pengelola juga harus mencocokkan jawaban setiap calon adopter di Google Form dengan kebutuhan masing-masing kucing secara manual.
 
-Untuk memudahkan proses ini, sistem memberi skor kecocokan dan mengurutkan kucing yang tersedia untuk setiap calon adopter. Aplikasi juga menampilkan alasan singkat agar calon adopter memahami mengapa kucing tersebut masuk dalam rekomendasi.
+Untuk memudahkan proses ini, tim mengembangkan sistem rekomendasi berbasis AI yang memberikan skor kecocokan dan mengurutkan kucing yang tersedia berdasarkan preferensi serta kondisi calon adopter. Setiap rekomendasi dilengkapi dengan alasan kecocokan agar calon adopter dapat memahami dan menentukan pilihan yang sesuai. Sistem ini juga membantu pengelola Bilik Kucing dalam melakukan penilaian awal sehingga proses pencocokan dapat dilakukan secara lebih efisien dan terstruktur.
 
 - **Rekomendasi personal.** Satu permintaan berisi ID dan sepuluh jawaban calon adopter. Layanan membandingkannya dengan setiap kucing di katalog.
 - **Alasan kecocokan.** Pengguna mendapat penjelasan singkat tentang aspek yang sesuai, misalnya tingkat energi dan kondisi tempat tinggal.
