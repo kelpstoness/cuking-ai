@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 
 from app import create_app
 from knowledge_sync import DOCUMENT_SOURCES, KnowledgeSync, WebsiteBackend
-from rag import ANSWER_PROMPT, SCOPE_PROMPT, VECTOR_DIMENSIONS, Chatbot, VectorIndex
+from rag import ANSWER_PROMPT, NO_CONTEXT, SCOPE_PROMPT, VECTOR_DIMENSIONS, Chatbot, VectorIndex
 
 
 AUTH = {"Authorization": "Bearer token-uji"}
@@ -50,6 +50,7 @@ class KnowledgeSyncTests(unittest.TestCase):
         self.knowledge_id = str(uuid4())
         self.detail_requests = 0
         self.feed_requests = []
+        self.site_settings = httpx.Response(503)
         self.menu = None
         self.rows = {}
         self.search_filters = []
@@ -86,13 +87,18 @@ class KnowledgeSyncTests(unittest.TestCase):
         backend = WebsiteBackend("http://express.test", "secret-uji", client=backend_http)
         self.ai_provider = FakeAIProvider()
         sync = KnowledgeSync(backend, self.index, self.ai_provider)
-        chatbot = Chatbot(self.ai_provider, self.index, classify_intent=lambda _: "Aturan Kafe")
+        chatbot = Chatbot(
+            self.ai_provider, self.index, classify_intent=lambda _: "Aturan Kafe",
+            get_admin_whatsapp=backend.admin_whatsapp_number,
+        )
         self.client = self.enterContext(TestClient(create_app(
             settings=settings, chatbot=chatbot, knowledge_sync=sync,
         )))
 
     def mock_express(self, request):
         self.assertEqual(request.headers["x-rag-webhook-secret"], "secret-uji")
+        if request.url.path == "/api/v1/site-settings":
+            return self.site_settings
         if request.url.path == "/api/v1/rag/documents":
             source = request.url.params.get("sources")
             self.feed_requests.append(source)
@@ -108,6 +114,19 @@ class KnowledgeSyncTests(unittest.TestCase):
         if self.entry is None:
             return httpx.Response(404, json={"success": False, "message": "Knowledge not found"})
         return httpx.Response(200, json={"success": True, "data": self.entry})
+
+    def test_no_context_reads_latest_admin_whatsapp_and_handles_missing_settings(self):
+        for number in ("081200000001", "081200000002"):
+            self.site_settings = httpx.Response(200, json={
+                "success": True, "data": {"whatsapp_number": number},
+            })
+            reply = self.chat()
+            self.assertEqual(reply["status"], "no_context")
+            self.assertEqual(reply["sources"], [])
+            self.assertIn(number, reply["answer"])
+
+        self.site_settings = httpx.Response(503)
+        self.assertEqual(self.chat()["answer"], NO_CONTEXT)
 
     def mock_supabase(self, request):
         self.assertEqual(request.headers["apikey"], "supabase-uji")
@@ -521,7 +540,7 @@ class ReconcileTests(unittest.TestCase):
         self.assertIn("Status Adopsi: Tersedia", self.rows[cat_key]["content"])
         summary_key = next(key for key in self.rows if key.startswith("cats_summary:"))
         self.assertIn("Tersedia (1): Merry", self.rows[summary_key]["content"])
-        self.assertEqual(self.rows[cat_key]["category"], "FAQ & Umum")
+        self.assertEqual(self.rows[cat_key]["category"], "Panduan Adopsi")
 
         cat["content"] = "Nama Kucing: Merry (BK001).\nStatus Adopsi: Dalam proses."
         cat["metadata"]["updated_at"] = "2026-12-13T13:00:00Z"
