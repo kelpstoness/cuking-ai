@@ -39,7 +39,7 @@ Untuk pengujian privat, buat **Environment** terpisah. Isi nilai rahasia hanya s
 | `ADOPTER_ID` | `U001` | ID adopter fiktif untuk permintaan rekomendasi. |
 | `EXPECTED_CAT_COUNT` | Kosong | Isi jumlah kandidat yang diketahui, misalnya `3`, untuk menguji kelengkapan hasil di folder **Recommendations**. |
 | `TEST_AI_BASE_URL` | `http://127.0.0.1:8000` | Target folder **Catalog Synchronization**, **Authentication & Security**, dan **Error Handling & Fallback**. Hanya menerima HTTP pada localhost atau 127.0.0.1 dengan port. |
-| `BACKEND_BASE_URL` | Kosong | Alamat Express tepercaya tanpa path, misalnya `http://localhost:5000`. Di luar loopback, gunakan HTTPS. |
+| `BACKEND_BASE_URL` | Kosong | URL utama backend Express. Jika dijalankan di komputer sendiri, contohnya `http://localhost:5000`. Jika backend sudah online, gunakan URL HTTPS-nya. Isi tanpa tambahan seperti `/api/v1`. |
 | `CAT_ID` | Kosong | UUID asli kandidat khusus pengujian. Wajib untuk sinkronisasi. |
 | `CAT_CODE` | `BK001` | Kode kandidat uji. GET satu kucing memakai kode jika UUID kosong. |
 | `AI_WEBHOOK_SECRET` | Kosong | Secret bersama Express dan FastAPI. |
