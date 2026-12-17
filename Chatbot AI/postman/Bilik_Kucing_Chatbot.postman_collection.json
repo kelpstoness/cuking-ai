@@ -1,0 +1,3005 @@
+{
+  "info": {
+    "name": "Bilik Kucing — Cat Cafe & Eatery (Chatbot API)",
+    "description": "# Bilik Kucing — Cat Cafe & Eatery (Chatbot API)\n\nKoleksi dokumentasi dan pengujian endpoint chatbot Bilik Kucing (FastAPI, OpenAI, Gemini, dan Supabase pgvector).\n\n## Variabel Environment / Collection\n\n- `{{CHATBOT_BASE_URL}}` — URL FastAPI chatbot.\n- `{{CHATBOT_INBOUND_TOKEN}}` — Token Bearer untuk chat dan webhook.\n- `{{CHATBOT_TEST_URL}}` — URL chatbot lokal dengan indeks khusus uji.\n- `{{ALLOW_KNOWLEDGE_EVENTS}}` — Mengizinkan pengujian event yang mengubah indeks.\n- `{{KNOWLEDGE_ID}}` — UUID dokumen di Express uji.\n- `{{BACKEND_BASE_URL}}` — URL dasar Express.\n- `{{RAG_WEBHOOK_SECRET}}` — Secret untuk membaca feed Express.\n- `{{ALLOW_FEED_READ}}` — Mengizinkan akses feed Express.\n- `{{RAG_SOURCE}}` — Sumber dokumen untuk feed terfilter.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "CHATBOT_BASE_URL",
+      "value": "http://127.0.0.1:8017",
+      "type": "string",
+      "description": "URL FastAPI chatbot."
+    },
+    {
+      "key": "CHATBOT_INBOUND_TOKEN",
+      "value": "",
+      "type": "string",
+      "description": "Token Bearer untuk chat dan webhook."
+    },
+    {
+      "key": "CHATBOT_TEST_URL",
+      "value": "http://127.0.0.1:8017",
+      "type": "string",
+      "description": "URL chatbot lokal dengan indeks khusus uji."
+    },
+    {
+      "key": "ALLOW_KNOWLEDGE_EVENTS",
+      "value": "false",
+      "type": "string",
+      "description": "Mengizinkan pengujian event yang mengubah indeks."
+    },
+    {
+      "key": "KNOWLEDGE_ID",
+      "value": "",
+      "type": "string",
+      "description": "UUID dokumen di Express uji."
+    },
+    {
+      "key": "BACKEND_BASE_URL",
+      "value": "",
+      "type": "string",
+      "description": "URL dasar Express."
+    },
+    {
+      "key": "RAG_WEBHOOK_SECRET",
+      "value": "",
+      "type": "string",
+      "description": "Secret untuk membaca feed Express."
+    },
+    {
+      "key": "ALLOW_FEED_READ",
+      "value": "false",
+      "type": "string",
+      "description": "Mengizinkan akses feed Express."
+    },
+    {
+      "key": "RAG_SOURCE",
+      "value": "menus",
+      "type": "string",
+      "description": "Sumber dokumen untuk feed terfilter."
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "Status layanan",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "description": "last_sync_at berisi waktu sinkronisasi terakhir atau null.",
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/health",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "health"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sehat dan format waktu valid\", function () { pm.expect(resultBody.status).to.eql(\"ok\"); pm.expect(resultBody).to.have.property(\"last_sync_at\"); pm.expect(resultBody.last_sync_at === null || (typeof resultBody.last_sync_at === \"string\" && Number.isFinite(Date.parse(resultBody.last_sync_at)))).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — Belum ada sinkronisasi",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "last_sync_at berisi waktu sinkronisasi terakhir atau null.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/health",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"last_sync_at\": null\n}"
+            },
+            {
+              "name": "200 OK — Sudah sinkron",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "description": "last_sync_at berisi waktu sinkronisasi terakhir atau null.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/health",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "health"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ok\",\n  \"last_sync_at\": \"2026-12-14T10:00:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Chat",
+      "item": [
+        {
+          "name": "Tanya aturan Catroom",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Format jawaban dan rujukan sesuai kontrak\", function () { pm.expect([\"answered\",\"no_context\",\"out_of_scope\"]).to.include(resultBody.status); pm.expect(resultBody.answer).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).to.be.an(\"array\"); pm.expect(resultBody).to.have.property(\"predicted_intent\"); pm.expect(resultBody.predicted_intent === null || typeof resultBody.predicted_intent === \"string\").to.eql(true); if (resultBody.status === \"answered\") { pm.expect(resultBody.category).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).not.to.be.empty; resultBody.sources.forEach(source => { pm.expect(source.id).to.be.a(\"string\").and.not.empty; pm.expect(source.title).to.be.a(\"string\").and.not.empty; }); } else { pm.expect(resultBody.category).to.be.null; pm.expect(resultBody.sources).to.be.empty; } });",
+                  "pm.test(\"Status jawaban sesuai skenario\", function () { pm.expect(resultBody.status).to.eql(\"answered\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — answered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"answered\",\n  \"answer\": \"Cuci tangan dulu sebelum masuk catroom, ya.\",\n  \"category\": \"Aturan Kafe\",\n  \"predicted_intent\": \"Aturan Kafe\",\n  \"sources\": [\n    {\n      \"id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n      \"title\": \"Aturan Catroom\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "200 OK — no_context",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"no_context\",\n  \"answer\": \"Informasinya belum tersedia. Silakan hubungi pengelola Bilik Kucing lewat WhatsApp atau Instagram yang tercantum di halaman Tentang.\",\n  \"sources\": [],\n  \"category\": null,\n  \"predicted_intent\": null\n}"
+            },
+            {
+              "name": "503 — AI_UNAVAILABLE",
+              "code": 503,
+              "status": "Service Unavailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"AI_UNAVAILABLE\",\n    \"message\": \"Chatbot sedang tidak tersedia. Silakan coba lagi.\"\n  }\n}"
+            },
+            {
+              "name": "504 — AI_TIMEOUT",
+              "code": 504,
+              "status": "Gateway Timeout",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"AI_TIMEOUT\",\n    \"message\": \"Jawaban terlalu lama. Silakan coba lagi.\"\n  }\n}"
+            },
+            {
+              "name": "500 — INTERNAL_ERROR",
+              "code": 500,
+              "status": "Internal Server Error",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"INTERNAL_ERROR\",\n    \"message\": \"Terjadi kendala pada layanan chatbot.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tanya menu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Berapa harga Catpuccino Latte?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Format jawaban dan rujukan sesuai kontrak\", function () { pm.expect([\"answered\",\"no_context\",\"out_of_scope\"]).to.include(resultBody.status); pm.expect(resultBody.answer).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).to.be.an(\"array\"); pm.expect(resultBody).to.have.property(\"predicted_intent\"); pm.expect(resultBody.predicted_intent === null || typeof resultBody.predicted_intent === \"string\").to.eql(true); if (resultBody.status === \"answered\") { pm.expect(resultBody.category).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).not.to.be.empty; resultBody.sources.forEach(source => { pm.expect(source.id).to.be.a(\"string\").and.not.empty; pm.expect(source.title).to.be.a(\"string\").and.not.empty; }); } else { pm.expect(resultBody.category).to.be.null; pm.expect(resultBody.sources).to.be.empty; } });",
+                  "pm.test(\"Status jawaban sesuai skenario\", function () { pm.expect(resultBody.status).to.eql(\"answered\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — answered",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Berapa harga Catpuccino Latte?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"answered\",\n  \"answer\": \"Catpuccino Latte harganya Rp28.000.\",\n  \"category\": \"FAQ & Umum\",\n  \"predicted_intent\": \"FAQ & Umum\",\n  \"sources\": [\n    {\n      \"id\": \"menus:6869f683-0e22-40e2-a00b-c1ca8a412982\",\n      \"title\": \"Menu Kafe: Catpuccino Latte\"\n    }\n  ]\n}"
+            },
+            {
+              "name": "200 OK — no_context",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji fungsi RAG ketika dokumen terkait sudah terindeks.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Berapa harga Catpuccino Latte?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"no_context\",\n  \"answer\": \"Informasinya belum tersedia. Silakan hubungi pengelola Bilik Kucing lewat WhatsApp atau Instagram yang tercantum di halaman Tentang.\",\n  \"sources\": [],\n  \"category\": null,\n  \"predicted_intent\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Informasi belum tersedia",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Uji no_context saat sumber belum memuat informasi ini. Respons bisa answered bila indeks memuatnya.",
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Berapa kapasitas Catroom tepatnya untuk sesi pukul 10.00 besok?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Format jawaban dan rujukan sesuai kontrak\", function () { pm.expect([\"answered\",\"no_context\",\"out_of_scope\"]).to.include(resultBody.status); pm.expect(resultBody.answer).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).to.be.an(\"array\"); pm.expect(resultBody).to.have.property(\"predicted_intent\"); pm.expect(resultBody.predicted_intent === null || typeof resultBody.predicted_intent === \"string\").to.eql(true); if (resultBody.status === \"answered\") { pm.expect(resultBody.category).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).not.to.be.empty; resultBody.sources.forEach(source => { pm.expect(source.id).to.be.a(\"string\").and.not.empty; pm.expect(source.title).to.be.a(\"string\").and.not.empty; }); } else { pm.expect(resultBody.category).to.be.null; pm.expect(resultBody.sources).to.be.empty; } });",
+                  "pm.test(\"Status masih dalam cakupan\", function () { pm.expect([\"answered\", \"no_context\"]).to.include(resultBody.status); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — no_context",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Uji no_context saat sumber belum memuat informasi ini. Respons bisa answered bila indeks memuatnya.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Berapa kapasitas Catroom tepatnya untuk sesi pukul 10.00 besok?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"no_context\",\n  \"answer\": \"Informasinya belum tersedia. Silakan hubungi pengelola Bilik Kucing lewat WhatsApp atau Instagram yang tercantum di halaman Tentang.\",\n  \"sources\": [],\n  \"category\": null,\n  \"predicted_intent\": null\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pertanyaan di luar topik",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Menguji penolakan pertanyaan di luar topik.",
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Siapa presiden pertama Amerika Serikat?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Format jawaban dan rujukan sesuai kontrak\", function () { pm.expect([\"answered\",\"no_context\",\"out_of_scope\"]).to.include(resultBody.status); pm.expect(resultBody.answer).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).to.be.an(\"array\"); pm.expect(resultBody).to.have.property(\"predicted_intent\"); pm.expect(resultBody.predicted_intent === null || typeof resultBody.predicted_intent === \"string\").to.eql(true); if (resultBody.status === \"answered\") { pm.expect(resultBody.category).to.be.a(\"string\").and.not.empty; pm.expect(resultBody.sources).not.to.be.empty; resultBody.sources.forEach(source => { pm.expect(source.id).to.be.a(\"string\").and.not.empty; pm.expect(source.title).to.be.a(\"string\").and.not.empty; }); } else { pm.expect(resultBody.category).to.be.null; pm.expect(resultBody.sources).to.be.empty; } });",
+                  "pm.test(\"Status jawaban sesuai skenario\", function () { pm.expect(resultBody.status).to.eql(\"out_of_scope\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK — out_of_scope",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Menguji penolakan pertanyaan di luar topik.",
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Siapa presiden pertama Amerika Serikat?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"out_of_scope\",\n  \"answer\": \"Aku bisa bantu soal Bilik Kucing, seperti adopsi atau reservasi kunjungan. Ada yang ingin kamu tanyakan tentang itu?\",\n  \"sources\": [],\n  \"category\": null,\n  \"predicted_intent\": null\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input Validation",
+      "item": [
+        {
+          "name": "Pesan kosong",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"   \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Pesan harus berisi 1 sampai 2000 karakter.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tanpa field message",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Pesan harus berisi 1 sampai 2000 karakter.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Field tambahan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Apa aturan Catroom?\",\n  \"session_id\": \"contoh\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan Catroom?\",\n  \"session_id\": \"contoh\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Pesan harus berisi 1 sampai 2000 karakter.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Pesan lebih dari 2000 karakter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Pesan harus berisi 1 sampai 2000 karakter.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Event tanpa doc_id",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/events",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Data event knowledge tidak valid.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Timestamp tanpa zona waktu",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/events",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"doc_id\": \"cats:8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"CHATBOT_INBOUND_TOKEN\"))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"VALIDATION_ERROR\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"doc_id\": \"cats:8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"VALIDATION_ERROR\",\n    \"message\": \"Data event knowledge tidak valid.\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Chat tanpa token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"UNAUTHORIZED\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Header Bearer tersedia\", function () { pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "WWW-Authenticate",
+                  "value": "Bearer"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"UNAUTHORIZED\",\n    \"message\": \"Token layanan hilang atau tidak valid.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Chat dengan token salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "invalid-postman-token",
+                  "type": "string"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/chat",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "chat"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"UNAUTHORIZED\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Header Bearer tersedia\", function () { pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "invalid-postman-token",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/chat",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "chat"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"message\": \"Apa aturan sebelum masuk catroom?\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "WWW-Authenticate",
+                  "value": "Bearer"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"UNAUTHORIZED\",\n    \"message\": \"Token layanan hilang atau tidak valid.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Webhook tanpa token",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{CHATBOT_BASE_URL}}/events",
+              "host": [
+                "{{CHATBOT_BASE_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"doc_id\": \"cats:8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00Z\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Kode dan pesan error sesuai\", function () { pm.expect(resultBody.error.code).to.eql(\"UNAUTHORIZED\"); pm.expect(resultBody.error.message).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Header Bearer tersedia\", function () { pm.expect(pm.response.headers.get(\"WWW-Authenticate\")).to.eql(\"Bearer\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{CHATBOT_BASE_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"cats\",\n  \"doc_id\": \"cats:8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"knowledge_id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n  \"updated_at\": \"2026-12-14T10:00:00Z\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                },
+                {
+                  "key": "WWW-Authenticate",
+                  "value": "Bearer"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"UNAUTHORIZED\",\n    \"message\": \"Token layanan hilang atau tidak valid.\"\n  }\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Knowledge Synchronization",
+      "item": [
+        {
+          "name": "Dokumen dibuat",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+            "url": {
+              "raw": "{{CHATBOT_TEST_URL}}/events",
+              "host": [
+                "{{CHATBOT_TEST_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.created\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(pm.variables.get(\"CHATBOT_TEST_URL\")) && pm.variables.get(\"ALLOW_KNOWLEDGE_EVENTS\") === \"true\" && pm.variables.get(\"CHATBOT_INBOUND_TOKEN\") && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pm.variables.get(\"KNOWLEDGE_ID\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi sesuai event\", function () { pm.expect([\"indexed\", \"unchanged\"]).to.include(resultBody.status); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.created\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"status\": \"indexed\"\n}"
+            },
+            {
+              "name": "200 OK — unchanged",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.created\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"status\": \"unchanged\"\n}"
+            },
+            {
+              "name": "503 — KNOWLEDGE_SYNC_FAILED",
+              "code": 503,
+              "status": "Service Unavailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.created\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"KNOWLEDGE_SYNC_FAILED\",\n    \"message\": \"Sinkronisasi knowledge gagal. Silakan coba lagi.\"\n  }\n}"
+            },
+            {
+              "name": "503 — KNOWLEDGE_SYNC_UNAVAILABLE",
+              "code": 503,
+              "status": "Service Unavailable",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.created\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"error\": {\n    \"code\": \"KNOWLEDGE_SYNC_UNAVAILABLE\",\n    \"message\": \"Sinkronisasi knowledge belum tersedia.\"\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Dokumen diperbarui",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+            "url": {
+              "raw": "{{CHATBOT_TEST_URL}}/events",
+              "host": [
+                "{{CHATBOT_TEST_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(pm.variables.get(\"CHATBOT_TEST_URL\")) && pm.variables.get(\"ALLOW_KNOWLEDGE_EVENTS\") === \"true\" && pm.variables.get(\"CHATBOT_INBOUND_TOKEN\") && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pm.variables.get(\"KNOWLEDGE_ID\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi sesuai event\", function () { pm.expect([\"indexed\", \"unchanged\"]).to.include(resultBody.status); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"status\": \"indexed\"\n}"
+            },
+            {
+              "name": "200 OK — unchanged",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.updated\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"status\": \"unchanged\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Dokumen dihapus",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+            "url": {
+              "raw": "{{CHATBOT_TEST_URL}}/events",
+              "host": [
+                "{{CHATBOT_TEST_URL}}"
+              ],
+              "path": [
+                "events"
+              ]
+            },
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.deleted\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(/^http:\\/\\/(127\\.0\\.0\\.1|localhost):[0-9]{1,5}$/.test(pm.variables.get(\"CHATBOT_TEST_URL\")) && pm.variables.get(\"ALLOW_KNOWLEDGE_EVENTS\") === \"true\" && pm.variables.get(\"CHATBOT_INBOUND_TOKEN\") && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pm.variables.get(\"KNOWLEDGE_ID\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Status sinkronisasi sesuai event\", function () { pm.expect([\"deleted\"]).to.include(resultBody.status); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "auth": {
+                  "type": "bearer",
+                  "bearer": [
+                    {
+                      "key": "token",
+                      "value": "{{CHATBOT_INBOUND_TOKEN}}",
+                      "type": "string"
+                    }
+                  ]
+                },
+                "description": "Jalankan satu per satu dengan dokumen khusus uji. Buat atau ubah dokumen di Express sebelum mengirim event.",
+                "url": {
+                  "raw": "{{CHATBOT_TEST_URL}}/events",
+                  "host": [
+                    "{{CHATBOT_TEST_URL}}"
+                  ],
+                  "path": [
+                    "events"
+                  ]
+                },
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"event_id\": \"{{$guid}}\",\n  \"event\": \"knowledge.deleted\",\n  \"source\": \"chatbot_knowledge\",\n  \"doc_id\": \"chatbot_knowledge:{{KNOWLEDGE_ID}}\",\n  \"knowledge_id\": \"{{KNOWLEDGE_ID}}\",\n  \"updated_at\": \"{{$isoTimestamp}}\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"event_id\": \"65f0eae8-3ca8-4d38-9d12-bcfc21f079c4\",\n  \"status\": \"deleted\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Feed Express",
+      "item": [
+        {
+          "name": "Seluruh feed dokumen",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-rag-webhook-secret",
+                "value": "{{RAG_WEBHOOK_SECRET}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/documents",
+              "host": [
+                "{{BACKEND_BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rag",
+                "documents"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"ALLOW_FEED_READ\") === \"true\" && pm.variables.get(\"RAG_WEBHOOK_SECRET\") && /^(https:\\/\\/[a-z0-9.-]+|http:\\/\\/(localhost|127\\.0\\.0\\.1))(:[0-9]+)?$/i.test(pm.variables.get(\"BACKEND_BASE_URL\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar dokumen dan jumlah sesuai\", function () { pm.expect(resultBody.data.documents).to.be.an(\"array\"); pm.expect(resultBody.data.total_documents).to.eql(resultBody.data.documents.length); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "x-rag-webhook-secret",
+                    "value": "{{RAG_WEBHOOK_SECRET}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/documents",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "rag",
+                    "documents"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"sources_included\": [\n      \"menus\"\n    ],\n    \"total_documents\": 1,\n    \"documents\": [\n      {\n        \"doc_id\": \"menus:6869f683-0e22-40e2-a00b-c1ca8a412982\",\n        \"source\": \"menus\",\n        \"title\": \"Menu Kafe: Catpuccino Latte\",\n        \"content\": \"Harga: Rp28.000.\",\n        \"metadata\": {\n          \"category\": \"Minuman\",\n          \"updated_at\": \"2026-12-14T10:00:00Z\"\n        }\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Feed per sumber",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-rag-webhook-secret",
+                "value": "{{RAG_WEBHOOK_SECRET}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/documents?sources={{RAG_SOURCE}}",
+              "host": [
+                "{{BACKEND_BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rag",
+                "documents"
+              ],
+              "query": [
+                {
+                  "key": "sources",
+                  "value": "{{RAG_SOURCE}}"
+                }
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"ALLOW_FEED_READ\") === \"true\" && pm.variables.get(\"RAG_WEBHOOK_SECRET\") && /^(https:\\/\\/[a-z0-9.-]+|http:\\/\\/(localhost|127\\.0\\.0\\.1))(:[0-9]+)?$/i.test(pm.variables.get(\"BACKEND_BASE_URL\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"Daftar dokumen dan jumlah sesuai\", function () { pm.expect(resultBody.data.documents).to.be.an(\"array\"); pm.expect(resultBody.data.total_documents).to.eql(resultBody.data.documents.length); pm.expect(resultBody.data.documents.every(document => document.source === pm.variables.get(\"RAG_SOURCE\"))).to.eql(true); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "x-rag-webhook-secret",
+                    "value": "{{RAG_WEBHOOK_SECRET}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/documents?sources={{RAG_SOURCE}}",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "rag",
+                    "documents"
+                  ],
+                  "query": [
+                    {
+                      "key": "sources",
+                      "value": "{{RAG_SOURCE}}"
+                    }
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"sources_included\": [\n      \"menus\"\n    ],\n    \"total_documents\": 1,\n    \"documents\": [\n      {\n        \"doc_id\": \"menus:6869f683-0e22-40e2-a00b-c1ca8a412982\",\n        \"source\": \"menus\",\n        \"title\": \"Menu Kafe: Catpuccino Latte\",\n        \"content\": \"Harga: Rp28.000.\",\n        \"metadata\": {\n          \"category\": \"Minuman\",\n          \"updated_at\": \"2026-12-14T10:00:00Z\"\n        }\n      }\n    ]\n  }\n}"
+            }
+          ]
+        },
+        {
+          "name": "Detail dokumen knowledge",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "x-rag-webhook-secret",
+                "value": "{{RAG_WEBHOOK_SECRET}}"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/knowledge/{{KNOWLEDGE_ID}}",
+              "host": [
+                "{{BACKEND_BASE_URL}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "rag",
+                "knowledge",
+                "{{KNOWLEDGE_ID}}"
+              ]
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!(pm.variables.get(\"ALLOW_FEED_READ\") === \"true\" && pm.variables.get(\"RAG_WEBHOOK_SECRET\") && /^(https:\\/\\/[a-z0-9.-]+|http:\\/\\/(localhost|127\\.0\\.0\\.1))(:[0-9]+)?$/i.test(pm.variables.get(\"BACKEND_BASE_URL\")) && /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(pm.variables.get(\"KNOWLEDGE_ID\")))) { pm.execution.skipRequest(); }"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+                  "const resultBody = pm.response.json();",
+                  "pm.test(\"UUID dokumen sesuai\", function () { pm.expect(resultBody.data.id).to.eql(pm.variables.get(\"KNOWLEDGE_ID\")); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "x-rag-webhook-secret",
+                    "value": "{{RAG_WEBHOOK_SECRET}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/knowledge/{{KNOWLEDGE_ID}}",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "rag",
+                    "knowledge",
+                    "{{KNOWLEDGE_ID}}"
+                  ]
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": true,\n  \"data\": {\n    \"id\": \"8ce599f6-50a4-4d60-83fc-7aab98cd20c3\",\n    \"title\": \"Aturan Catroom\",\n    \"category\": \"Aturan Kafe\",\n    \"content\": \"Pengunjung wajib mencuci tangan sebelum masuk catroom.\",\n    \"tags\": [\n      \"catroom\"\n    ],\n    \"is_active\": true,\n    \"updated_at\": \"2026-12-14T10:00:00Z\"\n  }\n}"
+            },
+            {
+              "name": "404 Not Found",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "x-rag-webhook-secret",
+                    "value": "{{RAG_WEBHOOK_SECRET}}"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{BACKEND_BASE_URL}}/api/v1/rag/knowledge/{{KNOWLEDGE_ID}}",
+                  "host": [
+                    "{{BACKEND_BASE_URL}}"
+                  ],
+                  "path": [
+                    "api",
+                    "v1",
+                    "rag",
+                    "knowledge",
+                    "{{KNOWLEDGE_ID}}"
+                  ]
+                }
+              },
+              "status": "Not Found",
+              "code": 404,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"success\": false,\n  \"message\": \"Knowledge not found\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
