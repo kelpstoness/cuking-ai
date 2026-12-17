@@ -2,7 +2,7 @@
 
 [Unduh koleksi v2.1](Bilik_Kucing_AI_Recommendation.postman_collection.json) · [Kontrak API](../KONTRAK-API.md) · [Swagger online](https://krzpztrk-rekomendasi-kucing.hf.space/docs) · [README utama](../README.md)
 
-Koleksi ini berisi **29 request dalam 7 folder**. Setiap request memiliki contoh respons tersimpan dan pengujian otomatis. Semua contoh berlabel **ilustrasi**. Angka skor, UUID, dan alasan pada contoh tidak mewakili hasil prediksi langsung.
+Koleksi ini berisi **29 request dalam 7 folder**. Setiap request memiliki contoh respons tersimpan dan pengujian otomatis.
 
 ## Mencoba rekomendasi tanpa konfigurasi
 
