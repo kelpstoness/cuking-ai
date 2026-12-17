@@ -15,6 +15,7 @@ CATEGORY_BY_SOURCE = {
     "promos": "Event",
     "shelters": "FAQ & Umum",
     "articles": "FAQ & Umum",
+    "faqs": "FAQ & Umum",
 }
 
 DOCUMENT_SOURCES = set(CATEGORY_BY_SOURCE) | {"chatbot_knowledge"}
@@ -43,7 +44,7 @@ class WebsiteBackend:
 
         data = payload["data"]
         documents = data["documents"]
-        if set(data["sources_included"]) != expected_sources:
+        if not expected_sources.issubset(data["sources_included"]):
             raise ValueError("Daftar dokumen RAG tidak mencakup sumber yang diminta.")
         if not isinstance(documents, list) or len(documents) != data["total_documents"]:
             raise ValueError("Jumlah dokumen RAG tidak sesuai dengan respons Express.")
@@ -53,8 +54,10 @@ class WebsiteBackend:
         for document in documents:
             doc_id = document["doc_id"]
             source_name, separator, raw_id = doc_id.partition(":")
-            if not separator or source_name != document["source"] or source_name not in expected_sources:
+            if not separator or source_name != document["source"]:
                 raise ValueError(f"Sumber dokumen RAG tidak valid: {doc_id}")
+            if source_name not in expected_sources:
+                continue
 
             document_id = str(UUID(raw_id))
             metadata = document["metadata"]
