@@ -70,12 +70,14 @@ flowchart LR
 
 ### Sumber data dan teknologi
 
-Dataset eksperimen dibuat oleh tim Data Science Bilik Kucing. Notebook membaca salinan Excel dari dua tab yang digunakan, yaitu `dataset calon adopter` dan `kucingDummy`. [Dataset sumber di Google Sheets](https://docs.google.com/spreadsheets/d/1xTqSfPbIId4OpeS9uryZnambm2HaEd9rmxjVh7M-3Wg/edit?gid=2116123712#gid=2116123712)
+Dokumentasi dataset tersedia di [folder data](data/README.md).
+
+Dataset disediakan oleh tim Data Science Bilik Kucing berdasarkan respons Google Form pengajuan adopsi dan informasi profil kucing dari pengelola UMKM. Tim memetakan data yang diperoleh ke dalam data dictionary dan melengkapinya dengan data sintetis untuk memperluas variasi profil yang digunakan dalam pemodelan. File sumber tidak disertakan dalam repository untuk menjaga privasi calon adopter.
 
 | Sumber | Penggunaan |
 | --- | --- |
-| `Adopter.xlsx`, tab `dataset calon adopter` | Tim Data Science Bilik Kucing menyediakan 100 profil adopter untuk eksperimen. |
-| `Kucing.xlsx`, tab `kucingDUMMY` pada berkas Excel | Tim Data Science Bilik Kucing menyediakan 100 profil kucing dummy. Sebanyak 72 berstatus `Tersedia` pada saat eksperimen. |
+| `Adopter.xlsx`, tab `dataset calon adopter` | 100 profil calon adopter dengan 16 kolom, berisi preferensi dan kondisi pemeliharaan. |
+| `Kucing.xlsx`, tab `kucingDUMMY` pada berkas Excel | 100 profil kucing dengan 23 kolom, berisi karakteristik dan kebutuhan adopsi. Dataset merupakan gabungan data asli dan sintetis, dengan 72 profil berstatus `Tersedia` saat pemodelan. |
 | Feed katalog Express | Saat layanan dijalankan, katalog kandidat bersumber dari feed internal backend Bilik Kucing dan disinkronkan ke Supabase. Format profil dan endpoint tercatat di [kontrak API](KONTRAK-API.md). |
 | Gemini API | Menghasilkan alasan singkat dari fitur pasangan adopter–kucing dan skor yang sudah dihitung model. [Dokumentasi Gemini API](https://ai.google.dev/) |
 | pandas, NumPy, openpyxl, dan gspread | Membaca dan mengolah data serta mengekspor hasil notebook. [pandas](https://pandas.pydata.org/) · [NumPy](https://numpy.org/) · [openpyxl](https://openpyxl.readthedocs.io/) · [gspread](https://docs.gspread.org/) |

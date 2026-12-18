@@ -33,6 +33,8 @@ Chatbot membantu pengunjung menemukan jawaban berdasarkan dokumen Bilik Kucing. 
 
 ## 2. Arsitektur dan sumber data
 
+Dokumentasi dataset klasifikasi intent tersedia di [folder data](data/README.md).
+
 ```mermaid
 flowchart LR
     U["Pengunjung"] <--> W["Website Bilik Kucing"]
@@ -69,7 +71,7 @@ flowchart LR
 | Sumber atau teknologi | Penggunaan |
 | --- | --- |
 | [Feed knowledge Express](kontrak-api-chatbot.md#respons-knowledge-dari-express) | Informasi operasional Bilik Kucing dari delapan sumber, termasuk FAQ, menu, promo, panduan, dan data kucing. |
-| Dataset intent Bilik Kucing | Dataset sintetis yang berisi contoh pertanyaan pengguna dalam empat kategori, yaitu Aturan Kafe, Event, FAQ & Umum, dan Panduan Adopsi. Dataset ini digunakan untuk melatih model klasifikasi intent agar chatbot mampu mengidentifikasi maksud pertanyaan pengguna dan mengarahkan pencarian informasi ke kategori yang relevan. |
+| [Dataset intent Bilik Kucing](data/dataset%20intent%20bilik%20kucing.csv) | Dataset sintetis yang dibuat oleh tim Gen AI berdasarkan cakupan informasi Bilik Kucing. Berisi 10.000 teks pertanyaan dengan label Aturan Kafe, Event, FAQ & Umum, dan Panduan Adopsi, masing-masing sebanyak 2.500 data. Dataset digunakan untuk melatih model klasifikasi intent yang mengarahkan pencarian dokumen pada sistem RAG. Detail sumber dan struktur tersedia pada [dokumentasi dataset](data/README.md). |
 | [scikit-learn](https://scikit-learn.org/) dan [joblib](https://joblib.readthedocs.io/) | Pipeline TF-IDF dan klasifikasi intent, serta pemuatan artefak. |
 | [OpenAI](https://platform.openai.com/docs/) | Pemeriksaan cakupan, jawaban utama, dan embedding `text-embedding-3-small` 768 dimensi. |
 | [Gemini](https://ai.google.dev/) | Penyedia cadangan untuk menyusun jawaban. |
