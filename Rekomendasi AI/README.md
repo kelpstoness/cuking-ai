@@ -112,7 +112,9 @@ Contoh perhitungan untuk pasangan dengan skor kosinus 0,90 dan satu pelanggaran 
 
 ## 4. Eksperimen dan evaluasi model
 
-[Buka notebook eksperimen utama](notebooks/Notebook_Rekomendasi_Kucing_Oversampling_%28Utama%29_Gen_AI.ipynb)
+[Buka notebook eksperimen utama](notebooks/Notebook%20Rekomendasi%20Kucing%20Oversampling%20%28Utama%29%20-%20Gen%20AI.ipynb)
+
+Notebook menyertakan narasi untuk setiap tahap utama, interpretasi output, dan visualisasi hasil eksperimen. Empat grafik pada bagian berikut dihasilkan melalui cell visualisasi notebook dan disimpan ke folder `docs/images/` untuk dokumentasi.
 
 ### 4.1 Persiapan data, encoding, dan skor acuan
 
