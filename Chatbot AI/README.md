@@ -33,17 +33,6 @@ Chatbot membantu pengunjung menemukan jawaban berdasarkan dokumen Bilik Kucing. 
 
 ## 2. Arsitektur dan sumber data
 
-```mermaid
-flowchart LR
-    W[Website] --> E[Backend Express]
-    E -->|POST /chat dan POST /events| F[FastAPI]
-    F -->|GET feed dan detail knowledge| E
-    F <-->|Dokumen dan vektor| S[(Supabase pgvector)]
-    F --> I[Klasifikasi intent]
-    F --> O[OpenAI]
-    F --> G[Gemini sebagai cadangan jawaban]
-```
-
 | Sumber atau teknologi | Penggunaan |
 | --- | --- |
 | [Feed knowledge Express](kontrak-api-chatbot.md#respons-knowledge-dari-express) | Informasi operasional Bilik Kucing dari delapan sumber, termasuk FAQ, menu, promo, panduan, dan data kucing. |
