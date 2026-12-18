@@ -36,7 +36,7 @@ Chatbot membantu pengunjung menemukan jawaban berdasarkan dokumen Bilik Kucing. 
 | Sumber atau teknologi | Penggunaan |
 | --- | --- |
 | [Feed knowledge Express](kontrak-api-chatbot.md#respons-knowledge-dari-express) | Informasi operasional Bilik Kucing dari delapan sumber, termasuk FAQ, menu, promo, panduan, dan data kucing. |
-| Dataset intent Bilik Kucing | Notebook membaca `dataset_intent_bilik_kucing (1).csv` dari input Kaggle `aldikurniafadillah/intent-data`. Struktur kolom dan pembagian data dicatat di [notebook](notebooks/klasifikasi-intent.ipynb). |
+| Dataset intent Bilik Kucing | Dataset sintetis yang berisi contoh pertanyaan pengguna dalam empat kategori, yaitu Aturan Kafe, Event, FAQ & Umum, dan Panduan Adopsi. Dataset ini digunakan untuk melatih model klasifikasi intent agar chatbot mampu mengidentifikasi maksud pertanyaan pengguna dan mengarahkan pencarian informasi ke kategori yang relevan. |
 | [scikit-learn](https://scikit-learn.org/) dan [joblib](https://joblib.readthedocs.io/) | Pipeline TF-IDF dan klasifikasi intent, serta pemuatan artefak. |
 | [OpenAI](https://platform.openai.com/docs/) | Pemeriksaan cakupan, jawaban utama, dan embedding `text-embedding-3-small` 768 dimensi. |
 | [Gemini](https://ai.google.dev/) | Penyedia cadangan untuk menyusun jawaban. |

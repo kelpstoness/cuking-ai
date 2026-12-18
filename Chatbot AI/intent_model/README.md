@@ -1,7 +1,15 @@
-# Model intent chatbot
+# Model klasifikasi intent chatbot
 
-Simpan artefak model terlatih di folder ini. Pemuatan model dan prediksi ditulis di `load_intent_classifier()` dalam [`intent.py`](../intent.py). Fungsi pemuatan mengembalikan fungsi prediksi yang menerima pertanyaan `str` dan mengembalikan label `str` atau `None` jika prediksinya ragu.
+Model ini dikembangkan untuk mengidentifikasi maksud pertanyaan pengguna chatbot Bilik Kucing ke dalam empat kategori, yaitu Aturan Kafe, Event, FAQ & Umum, dan Panduan Adopsi. Hasil klasifikasi digunakan untuk mengarahkan pencarian dokumen pada sistem RAG ke kategori yang relevan dengan pertanyaan pengguna, sehingga konteks yang ditemukan dapat membantu chatbot menghasilkan jawaban yang sesuai.
 
-Pakai preprocessing yang sama seperti saat training. Jika sudah ada dalam pipeline, kirim pertanyaan langsung ke pipeline tersebut. Dari `intent.py`, gunakan `Path(__file__).parent / "intent_model"` untuk menemukan artefak. Tambahkan dependensi model ke `requirements.txt` jika diperlukan.
+## Pipeline model
 
-Saat label final sudah disepakati, cocokkan label dari model dengan nilai `category` dari backend di `INTENT_CATEGORIES`. Jalankan ulang API setelah menyambungkan model. Jika memakai Docker, build ulang image agar kode, artefak, dan dependensi ikut masuk.
+Artefak [`bilik_intent_pipeline.joblib`](bilik_intent_pipeline.joblib) berisi preprocessing TF-IDF berbasis kata dan karakter serta classifier Logistic Regression yang telah dilatih menggunakan dataset intent. Pipeline menerima teks pertanyaan secara langsung dan menghasilkan label kategori. Proses pelatihan dan evaluasi tersedia di [notebook klasifikasi intent](../notebooks/klasifikasi-intent.ipynb).
+
+## Integrasi dengan chatbot
+
+Fungsi `load_intent_classifier()` dalam [`intent.py`](../intent.py) memuat pipeline sekali saat API dimulai. Label prediksi diperiksa terhadap `INTENT_CATEGORIES` untuk menentukan kategori pencarian awal. Jika klasifikasi tidak tersedia atau pencarian terfilter belum menghasilkan konteks yang cukup, chatbot dapat mencari dokumen dari seluruh kategori.
+
+## Pembaruan model
+
+Saat pipeline diperbarui, pastikan nama file, label kategori, dan versi dependensinya sesuai dengan implementasi aplikasi. Dependensi dicatat dalam [`requirements.txt`](../requirements.txt). Jalankan ulang API atau build ulang image Docker agar chatbot menggunakan artefak terbaru.
