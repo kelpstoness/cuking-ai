@@ -142,6 +142,10 @@ Salin [`.env.example`](.env.example) ke `.env` untuk menjalankan chatbot di loka
 
 ## 7. Menjalankan layanan
 
+### Swagger online (VPS)
+
+Buka [Swagger online Bilik Kucing](https://rag.bilikkucing.com/docs) atau [OpenAPI JSON](https://rag.bilikkucing.com/openapi.json) untuk melihat dokumentasi API chatbot tanpa instalasi lokal. Dokumentasi dapat diakses secara publik. Penggunaan endpoint API tetap mengikuti pembatasan IP dan autentikasi yang berlaku.
+
 ### Python lokal
 
 Dari folder `Chatbot AI`, gunakan Python 3.12 dan isi `.env` sesuai bagian instalasi.
@@ -169,7 +173,7 @@ Jika VPS hanya menyediakan akses internal, buka tunnel dari laptop.
 ssh -N -L 8014:127.0.0.1:8014 user@alamat-vps
 ```
 
-Setelah tunnel aktif, buka [Swagger VPS lewat tunnel](http://127.0.0.1:8014/docs). Untuk akses langsung dari luar VPS, gunakan URL HTTPS chatbot jika reverse proxy sudah meneruskan `/docs` dan `/openapi.json`. URL Swagger publik untuk proyek ini belum terverifikasi.
+Setelah tunnel aktif, buka [Swagger VPS lewat tunnel](http://127.0.0.1:8014/docs).
 
 <a id="api"></a>
 
