@@ -19,6 +19,7 @@ WIB = timezone(timedelta(hours=7))
 CATS_PREFIX = "cats:"
 CATS_SUMMARY_PREFIX = "cats_summary:"
 CATS_SUMMARY_ID = uuid5(UUID("6f1c9a52-3d1e-4f0b-9a61-2f5f0a8f3c11"), "cats-summary")
+CATS_SUMMARY_INDEX_ID = f"{CATS_SUMMARY_PREFIX}{CATS_SUMMARY_ID}"
 CATS_STATUS_ORDER = ("Tersedia", "Dalam proses", "Diadopsi", "Tidak Tersedia")
 CAT_NAME_PATTERN = re.compile(r"^Kucing[^:]*:\s*(?P<name>.+?)\s*(?:\((?P<code>[^()]+)\))?\s*$")
 CAT_STATUS_PATTERN = re.compile(r"^Status Adopsi:\s*(?P<status>[^.\n]+)", re.MULTILINE)
@@ -64,7 +65,7 @@ def cats_summary_from_feed(documents) -> tuple[str, KnowledgeEntry] | None:
         return None
 
     groups: dict[str, list[str]] = {status: [] for status in CATS_STATUS_ORDER}
-    for entry in cats:
+    for entry in sorted(cats, key=lambda item: _cat_name(item).casefold()):
         status = _cat_status(entry) or "Tanpa status"
         matched = next((key for key in groups if key.casefold() == status.casefold()), None)
         groups.setdefault(matched or status, []).append(_cat_name(entry))
@@ -81,7 +82,7 @@ def cats_summary_from_feed(documents) -> tuple[str, KnowledgeEntry] | None:
         "is_active": True,
         "updated_at": max(entry.updated_at for entry in cats),
     })
-    return f"{CATS_SUMMARY_PREFIX}{CATS_SUMMARY_ID}", summary
+    return CATS_SUMMARY_INDEX_ID, summary
 
 
 class WebsiteBackend:
@@ -224,7 +225,10 @@ class KnowledgeSync:
             if index_id is not None and event_index_id is not None and index_id != event_index_id:
                 raise ValueError(f"Sumber event berbeda dengan dokumen yang terindeks: {knowledge_id}")
 
-            if event == "knowledge.deleted":
+            target_id = event_index_id or index_id
+            if target_id is not None and target_id.startswith(CATS_PREFIX):
+                result = self._sync_cat_event(event, target_id)
+            elif event == "knowledge.deleted":
                 delete_id = event_index_id or index_id
                 if delete_id is not None:
                     self.index.delete(delete_id)
@@ -239,6 +243,23 @@ class KnowledgeSync:
 
             self.index.export_snapshot()
             return result
+
+    def _sync_cat_event(self, event, index_id):
+        # Satu feed kucing dipakai untuk profil terkait dan ringkasan seluruh kucing.
+        documents = self.backend.documents("cats")
+        if event == "knowledge.deleted":
+            documents.pop(index_id, None)
+        elif event not in ("knowledge.created", "knowledge.updated"):
+            raise ValueError(f"Jenis event knowledge tidak didukung: {event}")
+
+        result = self._sync_document(index_id, documents.get(index_id))
+        self._sync_cats_summary(documents)
+        return result
+
+    def _sync_cats_summary(self, documents):
+        summary = cats_summary_from_feed(documents)
+        entry = summary[1] if summary is not None else None
+        self._sync_document(CATS_SUMMARY_INDEX_ID, entry)
 
     def _event_index_id(self, source, doc_id, knowledge_id):
         if source is None and doc_id is None:
@@ -280,9 +301,10 @@ class KnowledgeSync:
         if entry is not None:
             return self._sync_document(knowledge_id, entry)
 
+        documents = self.backend.documents()
         matches = [
             (doc_id, document)
-            for doc_id, document in self.backend.documents().items()
+            for doc_id, document in documents.items()
             if str(document.id) == knowledge_id
         ]
 
@@ -292,7 +314,10 @@ class KnowledgeSync:
             return "unchanged"
 
         doc_id, entry = matches[0]
-        return self._sync_document(doc_id, entry)
+        result = self._sync_document(doc_id, entry)
+        if doc_id.startswith(CATS_PREFIX):
+            self._sync_cats_summary(documents)
+        return result
 
     def reconcile(self):
         # Menyelaraskan indeks dengan seluruh dokumen dari feed Express.
@@ -319,7 +344,9 @@ class KnowledgeSync:
                     continue
 
                 revision = entry.updated_at.astimezone(timezone.utc).isoformat()
-                if previous is not None and self._unchanged(previous, entry, revision):
+                if previous is not None and self._unchanged(
+                    previous, entry, revision, summary=index_id == CATS_SUMMARY_INDEX_ID,
+                ):
                     continue
 
                 vector = self.ai_provider.embed_document(entry.title, entry.content)
@@ -339,7 +366,7 @@ class KnowledgeSync:
             return result
 
     @staticmethod
-    def _unchanged(row, entry, revision) -> bool:
+    def _unchanged(row, entry, revision, *, summary=False) -> bool:
         previous_revision = _text(row.get("revision"))
         try:
             previous_revision = datetime.fromisoformat(previous_revision).astimezone(timezone.utc).isoformat()
@@ -349,7 +376,7 @@ class KnowledgeSync:
             row.get("title") == entry.title
             and row.get("category") == entry.category
             and row.get("content") == entry.content
-            and previous_revision == revision
+            and (summary or previous_revision == revision)
         )
 
     def _sync_document(self, index_id, entry):
@@ -358,10 +385,12 @@ class KnowledgeSync:
             self.index.delete(index_id)
             return "deleted"
 
-        # Melewati embedding ulang jika revisi dan kategori masih sama.
+        # Ringkasan dibandingkan berdasarkan isi, termasuk ketika revisi maksimum tidak berubah.
         revision = entry.updated_at.astimezone(timezone.utc).isoformat()
         metadata = self.index.metadata(index_id)
-        if metadata and metadata["revision"] == revision and metadata["category"] == entry.category:
+        if metadata and self._unchanged(
+            metadata, entry, revision, summary=index_id == CATS_SUMMARY_INDEX_ID,
+        ):
             return "unchanged"
 
         vector = self.ai_provider.embed_document(entry.title, entry.content)

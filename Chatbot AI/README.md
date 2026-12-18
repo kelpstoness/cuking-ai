@@ -27,7 +27,7 @@ Chatbot membantu pengunjung menemukan jawaban berdasarkan dokumen Bilik Kucing. 
 
 - **Jawaban dengan rujukan.** Respons menyertakan ID dan judul dokumen yang mendukung jawaban.
 - **Pencarian berdasarkan intent.** Model intent memilih kategori untuk pencarian awal.
-- **Pembaruan knowledge.** Webhook dan sinkronisasi berkala memperbarui indeks setelah data Express berubah.
+- **Pembaruan knowledge.** Webhook memperbarui indeks setelah data Express berubah. Penyelarasan penuh berjalan saat startup secara default; sinkronisasi berkala bersifat opsional.
 
 <a id="arsitektur"></a>
 
@@ -67,7 +67,7 @@ flowchart LR
 
 Isi indeks pertama kali dengan `CHATBOT_RECONCILE_ON_STARTUP=true`. Setelah tabel terisi, `false` melewati GET feed lengkap ketika aplikasi restart, tetapi sinkronisasi berkala tetap jalan selama `CHATBOT_SYNC_INTERVAL_SECONDS` lebih dari nol. `/events` tetap aktif. Kalau ada perubahan yang terlewat saat webhook gagal, sinkronisasi berkala atau restart berikutnya menyelaraskan indeks.
 
-Satu putaran penyelarasan membaca feed Express (termasuk `faqs` dan `cats`), membaca indeks Supabase sekali, lalu membuat ulang satu dokumen ringkasan kucing dari dokumen `cats` di feed. Embedding hanya dibuat untuk dokumen yang berubah. Feed kosong tidak menghapus indeks. Promo yang `end_date`-nya sudah lewat tidak dimasukkan. `/health` mengembalikan `status` dan `last_sync_at`. Detail ada di [kontrak API](kontrak-api-chatbot.md).
+Satu putaran penyelarasan membaca feed Express (termasuk `faqs` dan `cats`), membaca indeks Supabase sekali, lalu membuat ulang satu dokumen ringkasan kucing dari dokumen `cats` di feed. Event kucing juga memperbarui profil terkait dan ringkasan memakai feed `?sources=cats`. Embedding ringkasan dibuat hanya jika isi, judul, atau kategori berubah. Feed penuh yang kosong tidak menghapus indeks. Promo yang `end_date`-nya sudah lewat tidak dimasukkan. `/health` mengembalikan `status` dan `last_sync_at`. Detail ada di [kontrak API](kontrak-api-chatbot.md).
 
 Webhook menerima `knowledge.created`, `knowledge.updated`, dan `knowledge.deleted`. Perubahan mengikuti dokumen terbaru dari Express. Lihat [aturan event dan respons feed](kontrak-api-chatbot.md#post-events).
 
@@ -128,7 +128,7 @@ Salin [`.env.example`](.env.example) ke `.env` untuk menjalankan chatbot di loka
 | Variable | `CHATBOT_KNOWLEDGE_SOURCE` | `backend` untuk memakai dokumen Express. |
 | Variable | `CHATBOT_BACKEND_URL` | URL dasar Express yang bisa dijangkau oleh FastAPI. |
 | Variable | `CHATBOT_RECONCILE_ON_STARTUP` | `true` untuk penyelarasan penuh, `false` untuk menggunakan indeks Supabase yang sudah ada. Default `true`. |
-| Variable opsional | `CHATBOT_SYNC_INTERVAL_SECONDS` | Jeda penyelarasan berkala dalam detik. Default `60`, nilai `0` mematikan. Sinkronisasi berkala hanya aktif saat `CHATBOT_KNOWLEDGE_SOURCE=backend`. |
+| Variable opsional | `CHATBOT_SYNC_INTERVAL_SECONDS` | Jeda penyelarasan berkala dalam detik. Default `0` (nonaktif). Nilai positif mengaktifkannya saat `CHATBOT_KNOWLEDGE_SOURCE=backend`. |
 | Secret | `OPENAI_API_KEY` | API key OpenAI untuk penyedia utama jawaban dan embedding. |
 | Variable opsional | `OPENAI_BASE_URL`, `OPENAI_MODEL`, `OPENAI_EMBEDDING_MODEL` | Endpoint, model jawaban, dan model embedding OpenAI. Default `https://api.openai.com/v1`, `gpt-5.4-mini`, dan `text-embedding-3-small`. |
 | Secret | `GEMINI_API_KEY` | API key Gemini untuk cadangan jawaban. |
@@ -159,7 +159,7 @@ Buka [Swagger lokal](http://127.0.0.1:8017/docs) atau [OpenAPI JSON](http://127.
 
 **Hugging Face Spaces.** Buat Docker Space dan letakkan `README.md` dan `Dockerfile` di root repositori Space. Docker menjalankan Uvicorn pada port `8000`, sesuai `app_port` di atas.
 
-**VPS.** Jika indeks OpenAI sudah diverifikasi dari lokal, pakai proyek Supabase dan konfigurasi embedding yang sama di VPS. Isi `OPENAI_API_KEY` di `.env` VPS dan set `CHATBOT_RECONCILE_ON_STARTUP=false`. Endpoint `/events` tetap menyinkronkan perubahan dokumen. Dari folder `Chatbot AI`, jalankan `docker compose up -d --build`. Compose meneruskan `127.0.0.1:8014` di host ke port `8000` di container. Untuk Express yang jalan di server lain, arahkan URL publik FastAPI ke port tersebut melalui reverse proxy.
+**VPS.** Jika indeks OpenAI sudah diverifikasi dari lokal, pakai proyek Supabase dan konfigurasi embedding yang sama di VPS. Isi `OPENAI_API_KEY` di `.env` VPS, set `CHATBOT_RECONCILE_ON_STARTUP=true` dan `CHATBOT_SYNC_INTERVAL_SECONDS=0`. Setiap restart menjalankan penyelarasan penuh, sementara endpoint `/events` menyinkronkan perubahan dokumen selama aplikasi berjalan. Dari folder `Chatbot AI`, jalankan `docker compose up -d --build`. Compose meneruskan `127.0.0.1:8014` di host ke port `8000` di container. Untuk Express yang jalan di server lain, arahkan URL publik FastAPI ke port tersebut melalui reverse proxy.
 
 Di kedua target, `/data/vectordb` menyimpan snapshot JSON yang diekspor dari Supabase. Volume `/data` di Compose mempertahankan snapshot di VPS. Dokumen dan embedding tetap berada di Supabase saat container restart.
 

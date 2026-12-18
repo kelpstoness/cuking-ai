@@ -564,6 +564,50 @@ class ReconcileTests(unittest.TestCase):
         self.assertFalse(cat_keys & set(self.rows))
         self.assertIn(f"menus:{menu_id}", self.rows)
 
+    def test_cat_events_update_summary_without_periodic_sync(self):
+        first = self.cat_doc("Merry", "Tersedia", updated_at="2026-12-13T10:00:00Z")
+        second = self.cat_doc("Petsy", "Tersedia", updated_at="2026-12-13T15:00:00Z")
+        menu = self.menu(str(uuid4()))
+        self.feed = [menu, second, first]
+        self.sync.reconcile()
+        summary_key = next(key for key in self.rows if key.startswith("cats_summary:"))
+
+        def send(event, cat):
+            index_id = cat["doc_id"]
+            return self.sync.apply_event(event, index_id.split(":", 1)[1], source="cats", doc_id=index_id)
+
+        # Status berubah meski revisi maksimum ringkasan tetap milik Petsy.
+        first["content"] = "Nama Kucing: Merry.\nStatus Adopsi: Dalam proses."
+        first["metadata"]["updated_at"] = "2026-12-13T11:00:00Z"
+        before = self.ai_provider.document_calls
+        self.assertEqual(send("knowledge.updated", first), "indexed")
+        self.assertEqual(self.ai_provider.document_calls, before + 2)
+        self.assertIn("Dalam proses (1): Merry", self.rows[summary_key]["content"])
+        self.assertIn("Tersedia (1): Petsy", self.rows[summary_key]["content"])
+
+        # Perubahan detail profil tanpa perubahan daftar/status tidak membuat embedding ringkasan baru.
+        first["content"] += "\nKarakter: Ramah."
+        first["metadata"]["updated_at"] = "2026-12-13T16:00:00Z"
+        before = self.ai_provider.document_calls
+        self.assertEqual(send("knowledge.updated", first), "indexed")
+        self.assertEqual(self.ai_provider.document_calls, before + 1)
+        self.assertEqual(send("knowledge.updated", first), "unchanged")
+        self.assertEqual(self.ai_provider.document_calls, before + 1)
+
+        third = self.cat_doc("Boncil", "Tersedia")
+        self.feed.append(third)
+        self.assertEqual(send("knowledge.created", third), "indexed")
+        self.assertIn("Tersedia (2): Boncil, Petsy", self.rows[summary_key]["content"])
+
+        for cat in (first, second, third):
+            self.feed.remove(cat)
+            self.assertEqual(send("knowledge.deleted", cat), "deleted")
+            self.assertNotIn(cat["doc_id"], self.rows)
+        self.assertNotIn(summary_key, self.rows)
+        self.assertEqual(list(self.rows), [menu["doc_id"]])
+        snapshot = json.loads(self.index.snapshot_path.read_text(encoding="utf-8"))
+        self.assertEqual([entry["id"] for entry in snapshot["entries"]], [menu["doc_id"]])
+
     def test_failed_round_keeps_existing_index(self):
         menu_id = str(uuid4())
         self.feed = [self.menu(menu_id)]

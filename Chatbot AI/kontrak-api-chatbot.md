@@ -100,7 +100,7 @@ Jika Express melakukan retry untuk timeout, koneksi gagal, `429`, atau `5xx`, ki
 
 ## Sinkronisasi berkala
 
-Selain startup dan `/events`, FastAPI menjalankan penyelarasan penuh berkala dengan `KnowledgeSync.reconcile`. Jeda diatur `CHATBOT_SYNC_INTERVAL_SECONDS` (detik). Default `60`, nilai `0` mematikan fitur. Putaran berikutnya dimulai setelah putaran sebelumnya selesai, dan kegagalan satu putaran hanya dicatat sebagai warning berisi nama error. Penyelesaian yang berhasil memperbarui `last_sync_at` di `/health`.
+Selain startup dan `/events`, FastAPI dapat menjalankan penyelarasan penuh berkala dengan `KnowledgeSync.reconcile`. Jeda diatur `CHATBOT_SYNC_INTERVAL_SECONDS` (detik). Default `0` (nonaktif). Nilai positif mengaktifkan fitur. Putaran berikutnya dimulai setelah putaran sebelumnya selesai, dan kegagalan satu putaran hanya dicatat sebagai warning berisi nama error. Penyelesaian yang berhasil memperbarui `last_sync_at` di `/health`.
 
 Satu putaran penyelarasan:
 
@@ -177,7 +177,7 @@ Jika dokumen sudah dihapus, kembalikan HTTP `404`.
 
 ### Dokumen kucing dan ringkasannya
 
-Dokumen `cats:<uuid>` berasal dari feed Express (sumber `cats`), satu dokumen per kucing, dengan kategori `FAQ & Umum`. Saat sinkronisasi penuh atau sinkronisasi berkala, FastAPI juga membuat satu dokumen ringkasan dari dokumen `cats` yang ada di feed:
+Dokumen `cats:<uuid>` berasal dari feed Express (sumber `cats`), satu dokumen per kucing, dengan kategori `Panduan Adopsi`. Saat sinkronisasi penuh maupun event kucing, FastAPI juga memperbarui satu dokumen ringkasan dari seluruh dokumen `cats` di feed. Event kucing memperbarui profil terkait dan ringkasan dari satu feed `?sources=cats`. Ringkasan dibuatkan embedding ulang hanya jika isi, judul, atau kategori berubah. Jika kucing terakhir dihapus, ringkasan ikut dihapus.
 
 | ID indeks | Judul | Kategori | Isi |
 |---|---|---|---|
