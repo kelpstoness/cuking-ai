@@ -54,7 +54,7 @@ class Settings:
     timeout: float = 30.0
     request_timeout: float = 12.0
     reconcile_on_startup: bool = True
-    sync_interval: float = 60.0
+    sync_interval: float = 0.0
 
     @classmethod
     def load(cls, *, source: str | None = None):
@@ -72,7 +72,7 @@ class Settings:
 
         timeout = _positive_seconds("CHATBOT_CHAT_TIMEOUT", 30.0)
         request_timeout = _positive_seconds("OPENAI_REQUEST_TIMEOUT", _positive_seconds("GEMINI_REQUEST_TIMEOUT", 12.0))
-        sync_interval = _non_negative_seconds("CHATBOT_SYNC_INTERVAL_SECONDS", 60.0)
+        sync_interval = _non_negative_seconds("CHATBOT_SYNC_INTERVAL_SECONDS", 0.0)
         fallback_raw = os.getenv("GEMINI_FALLBACK_MODELS", "")
         gemini_fallback_models = tuple(
             dict.fromkeys(model.strip() for model in fallback_raw.split(",") if model.strip())

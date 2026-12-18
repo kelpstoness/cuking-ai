@@ -383,7 +383,7 @@ class VectorIndex:
     def metadata(self, knowledge_id):
         rows = self._request("GET", self.table_endpoint, params={
             **self.filters,
-            "select": "category,revision",
+            "select": "title,category,content,revision",
             "document_id": f"eq.{knowledge_id}",
             "limit": 1,
         })
@@ -392,7 +392,7 @@ class VectorIndex:
 
         row = rows[0]
         revision = datetime.fromisoformat(row["revision"]).astimezone(timezone.utc).isoformat()
-        return {"category": row["category"], "revision": revision}
+        return {**row, "revision": revision}
 
     def upsert(self, knowledge_id, entry, vector, revision):
         # Menyimpan dokumen baru atau menimpa dokumen dengan ID yang sama.
