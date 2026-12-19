@@ -43,7 +43,7 @@ Peringkat membantu calon adopter menyusun pilihan awal. Pengelola tetap menilai 
 
 ### Sumber data dan teknologi
 
-Dokumentasi dataset tersedia di [folder data](data/README.md).
+Sumber dataset tersedia pada [Spreadsheet Dataset Bilik Kucing](https://docs.google.com/spreadsheets/d/1xTqSfPbIId4OpeS9uryZnambm2HaEd9rmxjVh7M-3Wg/edit?gid=1191664133#gid=1191664133), tab `dataset calon adopter` dan `kucingDUMMY`.
 
 Dataset disediakan oleh tim Data Science Bilik Kucing berdasarkan respons Google Form pengajuan adopsi dan informasi profil kucing dari pengelola UMKM. Tim memetakan data yang diperoleh ke dalam data dictionary dan melengkapinya dengan data sintetis untuk memperluas variasi profil yang digunakan dalam pemodelan. File sumber tidak disertakan dalam repository untuk menjaga privasi calon adopter.
 
