@@ -1,4 +1,4 @@
-# Bilik Kucing — Luaran Gen AI
+# Bilik Kucing — Gen AI
 
 Repository Gen AI proyek capstone Asah 2026, **A26-CS044**, untuk platform [Bilik Kucing](https://bilikkucing.com/). Layanan AI membantu calon adopter menemukan kucing yang sesuai, menjawab pertanyaan pengunjung berdasarkan informasi usaha, dan membantu pengelola memahami tanggapan pengguna terhadap hasil rekomendasi.
 
