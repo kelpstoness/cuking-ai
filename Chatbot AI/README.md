@@ -35,39 +35,6 @@ Chatbot membantu pengunjung menemukan jawaban berdasarkan dokumen Bilik Kucing. 
 
 Dokumentasi dataset klasifikasi intent tersedia di [folder data](data/README.md).
 
-```mermaid
-flowchart LR
-    U["Pengunjung"] <--> W["Website Bilik Kucing"]
-    W <--> B["Backend Express"]
-    B -->|POST /chat| A["FastAPI Chatbot"]
-    A -->|Jawaban dan rujukan| B
-
-    subgraph RAG["Alur chatbot RAG"]
-        C["Pemeriksaan cakupan"] -->|Dalam cakupan| I["Model klasifikasi intent"]
-        C -->|Di luar cakupan| O["Respons out_of_scope"]
-        I --> E["Embedding pertanyaan OpenAI"]
-        E --> R["Pencarian berdasarkan kategori"]
-        R --> J["Penyusunan jawaban dari konteks"]
-        R -->|Konteks tidak cukup| F["Pencarian semua kategori"]
-        J -->|no_context pada pencarian awal| F
-        F --> J
-    end
-
-    A --> C
-    O --> A
-    J --> A
-    C <-->|Pemeriksaan topik| L["OpenAI - Gemini fallback"]
-    J <-->|Generasi jawaban| L
-    R <-->|Pencarian vektor| S[("Supabase pgvector")]
-    F <-->|Pencarian vektor| S
-    B -->|POST /events| K["Sinkronisasi knowledge"]
-    A -->|Startup dan sinkronisasi berkala sesuai konfigurasi| K
-    K -->|GET feed atau detail dokumen| B
-    K --> D["Embedding dokumen OpenAI"]
-    D -->|Simpan vektor| S
-    K -->|Hapus dokumen yang tidak aktif| S
-```
-
 | Sumber atau teknologi | Penggunaan |
 | --- | --- |
 | [Feed knowledge Express](kontrak-api-chatbot.md#respons-knowledge-dari-express) | Informasi operasional Bilik Kucing dari delapan sumber, termasuk FAQ, menu, promo, panduan, dan data kucing. |
