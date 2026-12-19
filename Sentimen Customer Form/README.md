@@ -8,6 +8,33 @@ app_port: 7860
 
 Layanan FastAPI ini mengklasifikasikan komentar yang dikirim setelah pengguna menerima rekomendasi kucing. Backend Express mengirim teks komentar, lalu menerima label sentimen, skor 0–100, dan penanda untuk tinjauan manual.
 
+## Notebook dan model sentimen
+
+Notebook `Bilik_Kucing_Form_Analisis_Terdokumentasi.ipynb` mencakup persiapan data, fine-tuning, evaluasi, ekspor model, dan simulasi inferensi untuk form feedback. Penjelasan tiap tahap ada tepat di bawah code cell yang menjalankannya.
+
+| Komponen | Konfigurasi |
+| --- | --- |
+| Model dasar | Indonesian RoBERTa `cahya/roberta-base-indonesian-522M` |
+| Tugas | Klasifikasi komentar setelah pengguna menerima rekomendasi kucing |
+| Kelas | `negative`, `neutral`, dan `positive` |
+| Data | `sentimen_rekomendasi_sintetis_v2.csv` dengan 10.000 komentar sintetis berlabel |
+| Pelatihan | 3 epoch, learning rate `2e-5`, batas input 128 token, dan seed `42` |
+| Pemilihan checkpoint | Macro F1 tertinggi pada validation set |
+
+### Persiapan dan pembagian data
+
+Notebook merapikan Unicode dan spasi, memvalidasi label, membuang komentar kosong, serta menangani duplikat dan teks dengan label yang bertentangan. Pembagian memakai `StratifiedGroupKFold` dengan 10 fold. Kelompok ditentukan dari `template_id` jika tersedia lengkap. Pada dataset yang digunakan, pengelompokan memakai empat kata awal setelah frasa pembuka umum disisihkan. Cara ini menjaga kelompok yang teridentifikasi tetap dalam satu split, meski variasi template yang lebih berbeda masih bisa tersebar.
+
+### Hasil evaluasi notebook
+
+| Split | Jumlah komentar |
+| --- | ---: |
+| Train | 8.058 |
+| Validation | 936 |
+| Test | 1.006 |
+
+Output notebook mencatat **accuracy 1,0000** dan **macro F1 1,0000** pada test sintetis tersebut. Angka ini menggambarkan hasil pada data sintetis dengan pembagian yang tercatat. Evaluasi komentar pengguna yang dilabeli manusia masih dilewati pada run yang tersimpan. Untuk menjalankannya, isi `EVALUATION_CSV` dengan CSV berisi kolom `text` dan `label`. Notebook akan menampilkan accuracy, macro F1, confusion matrix, serta contoh salah klasifikasi.
+
 ## Endpoint
 
 | Metode | Endpoint | Fungsi |
