@@ -1,0 +1,1635 @@
+{
+  "info": {
+    "name": "Bilik Kucing - Cat Cafe & Eatery (Sentiment API)",
+    "description": "# Bilik Kucing - Cat Cafe & Eatery (Sentiment API)\n\nKoleksi dokumentasi dan pengujian endpoint **API Sentimen Rekomendasi Bilik Kucing** (FastAPI, Indonesian RoBERTa, dan Hugging Face Transformers).\n\n## Variabel Environment / Collection\n\n- `{{SENTIMENT_BASE_URL}}`: URL layanan analisis sentimen rekomendasi. Bawaan `https://artixz20-fundtest.hf.space`.\n- `{{SENTIMENT_API_KEY}}`: Secret header `X-Sentiment-Key` untuk endpoint `/predict`. Isi di environment privat.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "SENTIMENT_BASE_URL",
+      "value": "https://artixz20-fundtest.hf.space",
+      "type": "string"
+    },
+    {
+      "key": "SENTIMENT_API_KEY",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health Check",
+      "item": [
+        {
+          "name": "Service Info",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": []
+            },
+            "description": "Menampilkan informasi layanan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Informasi layanan\", () => { const data = pm.response.json(); pm.expect(data.service).to.eql(\"bilik-kucing-sentiment\"); pm.expect(data.health).to.eql(\"/healthz\"); pm.expect(data.docs).to.eql(\"/docs\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": []
+                },
+                "description": "Menampilkan informasi layanan."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"service\": \"bilik-kucing-sentiment\",\n  \"health\": \"/healthz\",\n  \"docs\": \"/docs\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Health Check",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/healthz",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "healthz"
+              ]
+            },
+            "description": "Memeriksa kesiapan model dan versi model."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Model siap\", () => { const data = pm.response.json(); pm.expect(data.status).to.eql(\"ready\"); pm.expect(data.model_version).to.be.a(\"string\").and.not.empty; });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/healthz",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "healthz"
+                  ]
+                },
+                "description": "Memeriksa kesiapan model dan versi model."
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"ready\",\n  \"model_version\": \"ArtixZ20/Bilik-Kucing@358c7e49cb4e6989d30ba16aa9c6cb2fd3f8b998\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "OpenAPI",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/openapi.json",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "openapi.json"
+              ]
+            },
+            "description": "Memeriksa skema OpenAPI layanan."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Dokumentasi endpoint tersedia\", () => { const data = pm.response.json(); pm.expect(data.openapi).to.be.a(\"string\"); pm.expect(data.paths[\"/predict\"]).to.have.property(\"post\"); pm.expect(data.paths[\"/healthz\"]).to.have.property(\"get\"); });"
+                ]
+              }
+            }
+          ],
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Prediction",
+      "item": [
+        {
+          "name": "Komentar positif",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekomendasinya cocok dan membantu saya memilih kucing.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "const data = pm.response.json();",
+                  "const labels = [\"negative\", \"neutral\", \"positive\"];",
+                  "pm.test(\"Format prediksi dan versi model\", () => { pm.expect(data.status).to.eql(\"predicted\"); pm.expect(labels).to.include(data.sentiment_label); pm.expect(data.model_version).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Probabilitas dan confidence valid\", () => { const probs = labels.map(label => data[\"prob_\" + label]); probs.forEach(p => { pm.expect(p).to.be.a(\"number\").and.within(0, 1); }); pm.expect(probs.reduce((a, b) => a + b, 0)).to.be.closeTo(1, 0.00001); pm.expect(data.confidence).to.be.closeTo(Math.max(...probs), 0.00001); pm.expect(data[\"prob_\" + data.sentiment_label]).to.be.closeTo(data.confidence, 0.00001); });",
+                  "pm.test(\"Skor sentimen sesuai probabilitas\", () => { pm.expect(data.sentiment_score).to.be.a(\"number\").and.within(-1, 1); pm.expect(data.sentiment_score).to.be.closeTo(data.prob_positive - data.prob_negative, 0.00001); pm.expect(data.sentiment_score_0_100).to.be.a(\"number\").and.within(0, 100); pm.expect(data.sentiment_score_0_100).to.be.closeTo(50 * (data.sentiment_score + 1), 0.00001); });",
+                  "pm.test(\"Flag tinjauan manual sesuai aturan\", () => { pm.expect(data.needs_review).to.be.a(\"boolean\"); pm.expect(data.truncated).to.be.a(\"boolean\"); const probs = labels.map(label => data[\"prob_\" + label]).sort((a,b) => b-a); pm.expect(data.needs_review).to.eql(data.truncated || probs[0] < 0.70 || probs[0] - probs[1] < 0.15); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Rekomendasinya cocok dan membantu saya memilih kucing.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"predicted\",\n  \"sentiment_label\": \"positive\",\n  \"sentiment_score\": 0.84,\n  \"sentiment_score_0_100\": 92.0,\n  \"confidence\": 0.88,\n  \"needs_review\": false,\n  \"truncated\": false,\n  \"prob_negative\": 0.04,\n  \"prob_neutral\": 0.08,\n  \"prob_positive\": 0.88,\n  \"model_version\": \"ArtixZ20/Bilik-Kucing@358c7e49cb4e6989d30ba16aa9c6cb2fd3f8b998\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Komentar netral",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Saya sudah melihat daftar rekomendasi kucing.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "const data = pm.response.json();",
+                  "const labels = [\"negative\", \"neutral\", \"positive\"];",
+                  "pm.test(\"Format prediksi dan versi model\", () => { pm.expect(data.status).to.eql(\"predicted\"); pm.expect(labels).to.include(data.sentiment_label); pm.expect(data.model_version).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Probabilitas dan confidence valid\", () => { const probs = labels.map(label => data[\"prob_\" + label]); probs.forEach(p => { pm.expect(p).to.be.a(\"number\").and.within(0, 1); }); pm.expect(probs.reduce((a, b) => a + b, 0)).to.be.closeTo(1, 0.00001); pm.expect(data.confidence).to.be.closeTo(Math.max(...probs), 0.00001); pm.expect(data[\"prob_\" + data.sentiment_label]).to.be.closeTo(data.confidence, 0.00001); });",
+                  "pm.test(\"Skor sentimen sesuai probabilitas\", () => { pm.expect(data.sentiment_score).to.be.a(\"number\").and.within(-1, 1); pm.expect(data.sentiment_score).to.be.closeTo(data.prob_positive - data.prob_negative, 0.00001); pm.expect(data.sentiment_score_0_100).to.be.a(\"number\").and.within(0, 100); pm.expect(data.sentiment_score_0_100).to.be.closeTo(50 * (data.sentiment_score + 1), 0.00001); });",
+                  "pm.test(\"Flag tinjauan manual sesuai aturan\", () => { pm.expect(data.needs_review).to.be.a(\"boolean\"); pm.expect(data.truncated).to.be.a(\"boolean\"); const probs = labels.map(label => data[\"prob_\" + label]).sort((a,b) => b-a); pm.expect(data.needs_review).to.eql(data.truncated || probs[0] < 0.70 || probs[0] - probs[1] < 0.15); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Saya sudah melihat daftar rekomendasi kucing.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"predicted\",\n  \"sentiment_label\": \"neutral\",\n  \"sentiment_score\": -0.03,\n  \"sentiment_score_0_100\": 48.5,\n  \"confidence\": 0.75,\n  \"needs_review\": false,\n  \"truncated\": false,\n  \"prob_negative\": 0.14,\n  \"prob_neutral\": 0.75,\n  \"prob_positive\": 0.11,\n  \"model_version\": \"ArtixZ20/Bilik-Kucing@358c7e49cb4e6989d30ba16aa9c6cb2fd3f8b998\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Komentar negatif",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekomendasinya kurang sesuai dengan preferensi saya.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "const data = pm.response.json();",
+                  "const labels = [\"negative\", \"neutral\", \"positive\"];",
+                  "pm.test(\"Format prediksi dan versi model\", () => { pm.expect(data.status).to.eql(\"predicted\"); pm.expect(labels).to.include(data.sentiment_label); pm.expect(data.model_version).to.be.a(\"string\").and.not.empty; });",
+                  "pm.test(\"Probabilitas dan confidence valid\", () => { const probs = labels.map(label => data[\"prob_\" + label]); probs.forEach(p => { pm.expect(p).to.be.a(\"number\").and.within(0, 1); }); pm.expect(probs.reduce((a, b) => a + b, 0)).to.be.closeTo(1, 0.00001); pm.expect(data.confidence).to.be.closeTo(Math.max(...probs), 0.00001); pm.expect(data[\"prob_\" + data.sentiment_label]).to.be.closeTo(data.confidence, 0.00001); });",
+                  "pm.test(\"Skor sentimen sesuai probabilitas\", () => { pm.expect(data.sentiment_score).to.be.a(\"number\").and.within(-1, 1); pm.expect(data.sentiment_score).to.be.closeTo(data.prob_positive - data.prob_negative, 0.00001); pm.expect(data.sentiment_score_0_100).to.be.a(\"number\").and.within(0, 100); pm.expect(data.sentiment_score_0_100).to.be.closeTo(50 * (data.sentiment_score + 1), 0.00001); });",
+                  "pm.test(\"Flag tinjauan manual sesuai aturan\", () => { pm.expect(data.needs_review).to.be.a(\"boolean\"); pm.expect(data.truncated).to.be.a(\"boolean\"); const probs = labels.map(label => data[\"prob_\" + label]).sort((a,b) => b-a); pm.expect(data.needs_review).to.eql(data.truncated || probs[0] < 0.70 || probs[0] - probs[1] < 0.15); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "200 OK",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengklasifikasikan komentar setelah menerima rekomendasi. Pemeriksaan otomatis menilai kontrak respons.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Rekomendasinya kurang sesuai dengan preferensi saya.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"predicted\",\n  \"sentiment_label\": \"negative\",\n  \"sentiment_score\": -0.85,\n  \"sentiment_score_0_100\": 7.5,\n  \"confidence\": 0.89,\n  \"needs_review\": false,\n  \"truncated\": false,\n  \"prob_negative\": 0.89,\n  \"prob_neutral\": 0.07,\n  \"prob_positive\": 0.04,\n  \"model_version\": \"ArtixZ20/Bilik-Kucing@358c7e49cb4e6989d30ba16aa9c6cb2fd3f8b998\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Input Validation",
+      "item": [
+        {
+          "name": "Field text tidak ada",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Komentar kosong",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Komentar hanya spasi",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"   \"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"   \"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Tipe text tidak valid",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": 123\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": 123\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Field tambahan",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekomendasi cukup membantu.\",\n  \"rating\": 4\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Rekomendasi cukup membantu.\",\n  \"rating\": 4\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Komentar melebihi 2000 karakter",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "{{SENTIMENT_API_KEY}}",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim payload yang tidak memenuhi skema input.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "if (!String(pm.variables.get(\"SENTIMENT_API_KEY\") || \"\").trim()) {",
+                  "    console.warn(\"Isi SENTIMENT_API_KEY di environment privat untuk request ini.\");",
+                  "    pm.execution.skipRequest();",
+                  "}"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan validasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "422 Unprocessable Entity",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "{{SENTIMENT_API_KEY}}",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim payload yang tidak memenuhi skema input.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unprocessable Entity",
+              "code": 422,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kirim JSON dengan kolom text berupa komentar 1 sampai 2000 karakter.\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Authentication & Security",
+      "item": [
+        {
+          "name": "Tanpa API key",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim request tanpa header X-Sentiment-Key.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekomendasinya cukup membantu.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan autentikasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kunci layanan sentimen tidak valid.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim request tanpa header X-Sentiment-Key.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Rekomendasinya cukup membantu.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kunci layanan sentimen tidak valid.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "API key salah",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              },
+              {
+                "key": "X-Sentiment-Key",
+                "value": "invalid-key-for-testing",
+                "type": "text"
+              }
+            ],
+            "auth": {
+              "type": "noauth"
+            },
+            "url": {
+              "raw": "{{SENTIMENT_BASE_URL}}/predict",
+              "host": [
+                "{{SENTIMENT_BASE_URL}}"
+              ],
+              "path": [
+                "predict"
+              ]
+            },
+            "description": "Mengirim kunci yang sengaja salah.",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"text\": \"Rekomendasinya cukup membantu.\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", () => pm.response.to.have.status(401));",
+                  "pm.test(\"Respons JSON\", () => pm.response.to.be.json);",
+                  "pm.test(\"Pesan autentikasi sesuai kontrak\", () => { pm.expect(pm.response.json().detail).to.eql(\"Kunci layanan sentimen tidak valid.\"); });"
+                ]
+              }
+            }
+          ],
+          "response": [
+            {
+              "name": "401 Unauthorized",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json",
+                    "type": "text"
+                  },
+                  {
+                    "key": "X-Sentiment-Key",
+                    "value": "invalid-key-for-testing",
+                    "type": "text"
+                  }
+                ],
+                "auth": {
+                  "type": "noauth"
+                },
+                "url": {
+                  "raw": "{{SENTIMENT_BASE_URL}}/predict",
+                  "host": [
+                    "{{SENTIMENT_BASE_URL}}"
+                  ],
+                  "path": [
+                    "predict"
+                  ]
+                },
+                "description": "Mengirim kunci yang sengaja salah.",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"text\": \"Rekomendasinya cukup membantu.\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "status": "Unauthorized",
+              "code": 401,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json",
+                  "type": "text"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"detail\": \"Kunci layanan sentimen tidak valid.\"\n}"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
