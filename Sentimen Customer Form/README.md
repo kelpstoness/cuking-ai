@@ -8,6 +8,8 @@ app_port: 7860
 
 Layanan FastAPI ini mengklasifikasikan komentar yang dikirim setelah pengguna menerima rekomendasi kucing. Backend Express mengirim teks komentar, lalu menerima label sentimen, skor 0–100, dan penanda untuk tinjauan manual.
 
+[Kontrak API](KONTRAK-API.md) | [Postman Collection](postman/Bilik_Kucing_Sentimen_Rekomendasi.postman_collection.json) | [Panduan Postman](postman/README.md) | [Swagger online](https://artixz20-fundtest.hf.space/docs)
+
 ## Notebook dan model sentimen
 
 Notebook `Bilik_Kucing_Form_Analisis_Terdokumentasi.ipynb` mencakup persiapan data, fine-tuning, evaluasi, ekspor model, dan simulasi inferensi untuk form feedback. Penjelasan tiap tahap ada tepat di bawah code cell yang menjalankannya.
