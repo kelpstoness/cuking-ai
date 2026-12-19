@@ -35,33 +35,6 @@ Peringkat membantu calon adopter menyusun pilihan awal. Pengelola tetap menilai 
 
 ## 2. Arsitektur dan teknologi
 
-```mermaid
-flowchart LR
-    U["Calon adopter"] --> W["Website Bilik Kucing"]
-    W <--> B["Backend Express"]
-    B -->|POST /recommendations| A["FastAPI Rekomendasi"]
-    A -->|Daftar rekomendasi| B
-
-    subgraph AI["Pemeringkatan dan alasan"]
-        P["PairPreprocessor"] --> X["XGBoost"]
-        X --> R["Ranking skor"]
-        R -->|Top 3| G["Gemini"]
-        R -->|Kandidat berikutnya| T["Template alasan"]
-        G -->|Timeout atau gagal| T
-    end
-
-    A <-->|Baca katalog kandidat| S[("Supabase cat_candidates")]
-    A -->|Pasangan adopter dan kucing| P
-    R -->|Skor dan peringkat| A
-    G -->|Alasan rekomendasi| A
-    T -->|Alasan rekomendasi| A
-
-    B -->|POST /events| K["Sinkronisasi katalog"]
-    K -->|GET feed profil kucing| B
-    K -->|Perbarui atau hapus kandidat| S
-    A -->|Sinkronisasi awal saat startup| K
-```
-
 **Saat aplikasi mulai**, FastAPI memuat pipeline dan mengambil katalog tersedia dari Express. Setelah validasi berhasil, layanan mengganti isi katalog melalui fungsi Supabase `replace_cat_candidates`. Jika pengambilan atau validasi gagal, aplikasi memakai katalog tersimpan selama masih ada kandidat. Jika katalog juga kosong, aplikasi gagal memulai layanan.
 
 **Saat pengguna meminta rekomendasi**, FastAPI membaca Supabase, membentuk pasangan profil, menjalankan prediksi, lalu menyusun alasan. Permintaan ini tidak menarik ulang katalog Express.
