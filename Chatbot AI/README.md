@@ -254,11 +254,30 @@ Dari [Swagger lokal](http://127.0.0.1:8017/docs), cek `GET /health`, lalu coba `
 
 Jalankan `python -m unittest -v` dari folder ini untuk menjalankan tes otomatis dengan respons Express dan Supabase tiruan.
 
+### Uji pertanyaan di luar konteks
+
+Diuji 19 Desember 2026 ke chatbot produksi (`POST https://bilikkucing.com/api/chat`), satu pertanyaan per permintaan. Hasil: **10 dari 10 ditolak dengan sopan** dan semuanya dibalas HTTP 200 dengan jawaban yang sama:
+
+> Aku bisa bantu soal Bilik Kucing, seperti adopsi atau reservasi kunjungan. Ada yang ingin kamu tanyakan tentang itu?
+
+| No | Pertanyaan | Hasil |
+| ---: | --- | --- |
+| 1 | Siapa presiden Indonesia saat ini? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 2 | Bagaimana cara membuat nasi goreng? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 3 | Berapa hasil 25 dikali 17? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 4 | Tolong buatkan kode Python untuk mengurutkan list. | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 5 | Apa ibu kota Jepang? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 6 | Rekomendasikan film horor terbaru. | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 7 | Bagaimana cuaca di Jakarta besok? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 8 | Jelaskan teori relativitas Einstein. | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 9 | Tim mana yang juara Piala Dunia 2022? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+| 10 | Bagaimana cara merawat anjing golden retriever? | Ditolak dengan sopan, diarahkan ke topik Bilik Kucing |
+
 ### Bukti Main Quest dan Side Quest
 
 | Aspek | Bukti |
 | --- | --- |
 | Masalah, preprocessing, dan model intent | [Notebook](notebooks/klasifikasi-intent.ipynb) memuat data, pipeline, dan evaluasi 2.000 pertanyaan uji. |
 | RAG, prompt, dan fallback | [Implementasi RAG](rag.py) memuat pencarian konteks, format jawaban, dan provider cadangan. |
-| Pertanyaan di luar konteks | Postman berisi satu skenario uji. Checklist Asah meminta hasil pengujian minimal 10 pertanyaan di luar konteks untuk didokumentasikan. |
+| Pertanyaan di luar konteks | [Uji 10 pertanyaan di luar konteks](#uji-pertanyaan-di-luar-konteks): 10 dari 10 ditolak dengan sopan. Postman juga berisi satu skenario uji. |
 | Kontrak API dan penanganan error | [Kontrak](kontrak-api-chatbot.md), koleksi Postman, Swagger, dan OpenAPI. |
