@@ -143,20 +143,26 @@ Kosongkan `MODEL_DIR` saat menggunakan ZIP dari Hugging Face. Aplikasi mengambil
 
 ### Instalasi Python lokal
 
-Dari folder `Sentimen Customer Form`, buka PowerShell dan siapkan Python 3.11. Perintah ini menggunakan PyTorch versi CPU seperti pada Dockerfile.
+Dari folder `Sentimen Customer Form`, buka PowerShell dan siapkan Python 3.11. Perintah ini memasang PyTorch CPU seperti pada Dockerfile dan `python-dotenv` untuk memuat `.env` melalui Uvicorn.
 
 ```powershell
 py -3.11 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cpu
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt python-dotenv
+if (-not (Test-Path -LiteralPath '.env')) {
+    Copy-Item -LiteralPath '.env.example' -Destination '.env'
+}
+.\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
 ```
 
-Untuk menjalankan model dari hasil ekstraksi ZIP, arahkan `MODEL_DIR` ke folder yang langsung berisi `config.json`, `metadata.json`, `model.safetensors`, dan berkas tokenizer. Sesuaikan contoh lokasi folder berikut dengan komputer yang digunakan. Perintah kedua membuat kunci khusus pengujian lokal.
+Masukkan kunci yang baru dibuat ke `SENTIMENT_API_KEY` di `.env`. Jika layanan dipanggil oleh backend Express, gunakan nilai yang sama pada konfigurasi backend.
 
-```powershell
-$env:MODEL_DIR = "D:\model\roberta_bilik_kucing_model_revisi"
-$env:SENTIMENT_API_KEY = .\.venv\Scripts\python.exe -c "import secrets; print(secrets.token_urlsafe(32))"
-```
+Pilih salah satu cara memuat model.
+
+- **Unduh otomatis dari Hugging Face.** Biarkan `MODEL_DIR` kosong. Gunakan `MODEL_REPO_ID=ArtixZ20/Bilik-Kucing` dan isi `MODEL_REVISION` dengan SHA lengkap 40 karakter dari commit yang memuat `roberta_bilik_kucing_model_revisi.zip`. Isi `HF_TOKEN` hanya jika repositori model privat. [Riwayat commit model](https://huggingface.co/ArtixZ20/Bilik-Kucing/commits/main)
+- **Gunakan berkas lokal.** Unduh dan ekstrak ZIP model. Isi `MODEL_DIR` dengan path folder yang langsung berisi `config.json`, `metadata.json`, `model.safetensors`, dan berkas tokenizer. Contoh `MODEL_DIR=D:/model/roberta_bilik_kucing_model_revisi`. `MODEL_VERSION` adalah label opsional yang ditampilkan API untuk model lokal. [Berkas model di Hugging Face](https://huggingface.co/ArtixZ20/Bilik-Kucing/tree/main)
+
+Simpan nilai kunci dan token di `.env` lokal. Sertakan hanya [`.env.example`](.env.example) saat menyiapkan ZIP submission.
 
 <a id="menjalankan"></a>
 
@@ -168,14 +174,13 @@ Buka [Swagger online](https://artixz20-fundtest.hf.space/docs) untuk mencoba API
 
 ### Python lokal
 
-Di sesi PowerShell yang sama, salin kunci lokal ke clipboard lalu jalankan Uvicorn.
+Jalankan Uvicorn dari folder `Sentimen Customer Form` agar `--env-file .env` membaca konfigurasi yang sudah diisi.
 
 ```powershell
-$env:SENTIMENT_API_KEY | Set-Clipboard
-.\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 7860
+.\.venv\Scripts\python.exe -m uvicorn app:app --env-file .env --host 127.0.0.1 --port 7860
 ```
 
-Buka [Swagger lokal](http://127.0.0.1:7860/docs) atau [OpenAPI lokal](http://127.0.0.1:7860/openapi.json). Di Swagger, klik **Authorize** dan tempelkan kunci lokal untuk menguji prediksi.
+Buka [status layanan](http://127.0.0.1:7860/healthz) dan pastikan `status` bernilai `ready`. Di [Swagger lokal](http://127.0.0.1:7860/docs), klik **Authorize** dan gunakan nilai `SENTIMENT_API_KEY` dari `.env` untuk menguji `POST /predict`. Skema API juga tersedia di [OpenAPI lokal](http://127.0.0.1:7860/openapi.json).
 
 ### Docker Space
 
