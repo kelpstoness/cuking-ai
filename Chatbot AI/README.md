@@ -100,6 +100,8 @@ Chatbot AI/
 
 ## 6. Instalasi dan konfigurasi
 
+Untuk memuat ulang model klasifikasi intent, unduh `bilik_intent_pipeline.joblib` dan simpan di folder `Chatbot AI/intent_model/`. [Buka folder model intent di Google Drive](https://drive.google.com/drive/folders/1XoWuJXNvLQgz8AHiOj0rZx8MzVxBOOSQ)
+
 ### Setup Supabase
 
 Gunakan langkah berikut untuk project Supabase baru.

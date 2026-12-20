@@ -198,6 +198,8 @@ Rekomendasi AI/
 
 ## 6. Instalasi dan konfigurasi
 
+Untuk memuat ulang pipeline rekomendasi, simpan `best_model.joblib` di folder `Rekomendasi AI`, berdampingan dengan `preprocessor.py`. [Unduh model rekomendasi di Google Drive](https://drive.google.com/file/d/1wdIAPkQEiADlbd8qLAjThBrQ84MSca9H/view?usp=drive_link)
+
 Siapkan Python 3.12, akses ke feed Express, dan proyek Supabase dengan Data API aktif. Layanan memerlukan tabel `cat_candidates` dengan `cat_id` unik serta fungsi `replace_cat_candidates(p_candidates)` untuk mengganti katalog dalam satu transaksi. Skrip SQL pembuatan keduanya belum tersedia di folder ini. Gunakan proyek yang sudah dikonfigurasi atau minta skema dari pengelola layanan.
 
 > Saat startup, layanan dapat mengganti seluruh katalog. Gunakan Supabase khusus pengujian untuk percobaan lokal.
