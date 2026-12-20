@@ -34,7 +34,7 @@ Tim mengembangkan website yang mengintegrasikan informasi usaha, katalog kucing,
 | Proyek | Model dan teknologi utama | Dokumentasi | API online |
 | --- | --- | --- | --- |
 | Rekomendasi Kucing | XGBoost + Optuna, cosine similarity dan penalti, Gemini, Supabase | [README](Rekomendasi%20AI/README.md) · [Notebook](Rekomendasi%20AI/notebooks/Notebook%20Rekomendasi%20Kucing%20Oversampling%20%28Utama%29%20-%20Gen%20AI.ipynb) | [Swagger Rekomendasi](https://krzpztrk-rekomendasi-kucing.hf.space/docs) |
-| Chatbot Bilik Kucing | Logistic Regression, TF-IDF, RAG, OpenAI, Gemini, Supabase pgvector | [README](Chatbot%20AI/README.md) · [Notebook Intent](Chatbot%20AI/notebooks/klasifikasi-intent.ipynb) | [Swagger Chatbot](https://rag.bilikkucing.com/docs) |
+| Chatbot Bilik Kucing | Logistic Regression, TF-IDF, RAG, OpenAI, Gemini, Supabase pgvector | [README](Chatbot%20AI/README.md) · [Notebook Intent](Chatbot%20AI/notebooks/Klasifikasi%20Intent.ipynb) | [Swagger Chatbot](https://rag.bilikkucing.com/docs) |
 | Sentimen Customer Form | Indonesian RoBERTa, PyTorch, Transformers | [README](Sentimen%20Customer%20Form/README.md) · [Notebook Sentimen](Sentimen%20Customer%20Form/Bilik_Kucing_Sentimen_Form.ipynb) | [Swagger Sentimen Rekomendasi](https://artixz20-fundtest.hf.space/docs) |
 
 ### Akses fitur pada produk
@@ -156,7 +156,7 @@ Basis pengetahuan bersumber dari delapan jenis data Express, yaitu pengaturan si
 
 Pada pengujian chatbot produksi tanggal 19 Desember 2026, 10 dari 10 pertanyaan di luar konteks berhasil ditolak dengan sopan. Seluruh respons menghasilkan HTTP 200 dan mengarahkan kembali pengguna ke informasi Bilik Kucing. Daftar pertanyaan dan hasil aktual tersedia pada [README bagian uji di luar konteks](Chatbot%20AI/README.md#uji-pertanyaan-di-luar-konteks).
 
-**Bukti implementasi:** [README dan evaluasi](Chatbot%20AI/README.md#evaluasi), [notebook](Chatbot%20AI/notebooks/klasifikasi-intent.ipynb), [notebook intent tambahan](Chatbot%20AI/intent_model/Klasifikasi_Intent_Bilik_Kucing.ipynb), [pipeline intent](Chatbot%20AI/intent_model/bilik_intent_pipeline.joblib), [klasifikasi intent](Chatbot%20AI/intent.py), [RAG dan prompt](Chatbot%20AI/rag.py), [sinkronisasi knowledge](Chatbot%20AI/knowledge_sync.py), serta [skema Supabase pgvector](Chatbot%20AI/supabase/schema.sql).
+**Bukti implementasi:** [README dan evaluasi](Chatbot%20AI/README.md#evaluasi), [notebook](Chatbot%20AI/notebooks/Klasifikasi%20Intent.ipynb), [notebook intent tambahan](Chatbot%20AI/intent_model/Klasifikasi_Intent_Bilik_Kucing.ipynb), [pipeline intent](Chatbot%20AI/intent_model/bilik_intent_pipeline.joblib), [klasifikasi intent](Chatbot%20AI/intent.py), [RAG dan prompt](Chatbot%20AI/rag.py), [sinkronisasi knowledge](Chatbot%20AI/knowledge_sync.py), serta [skema Supabase pgvector](Chatbot%20AI/supabase/schema.sql).
 
 ## Model klasifikasi sentimen rekomendasi
 
@@ -303,7 +303,7 @@ Tabel berikut merangkum luaran yang dapat diperiksa berdasarkan checklist Gen AI
 | --- | --- |
 | Menjelaskan permasalahan UMKM dan tujuan model di README. | [Masalah dan solusi](#masalah-dan-solusi) serta README [Rekomendasi](Rekomendasi%20AI/README.md), [Chatbot](Chatbot%20AI/README.md), dan [Sentimen](Sentimen%20Customer%20Form/README.md). |
 | Membangun model sesuai data tim Data Science. | [Dataset DS](https://docs.google.com/spreadsheets/d/1xTqSfPbIId4OpeS9uryZnambm2HaEd9rmxjVh7M-3Wg/edit?gid=1191664133#gid=1191664133) dan [eksperimen rekomendasi](Rekomendasi%20AI/README.md#eksperimen). |
-| Menerapkan preprocessing. | [PairPreprocessor](Rekomendasi%20AI/preprocessor.py), [notebook intent](Chatbot%20AI/notebooks/klasifikasi-intent.ipynb), dan [notebook sentimen](Sentimen%20Customer%20Form/Bilik_Kucing_Sentimen_Form.ipynb). |
+| Menerapkan preprocessing. | [PairPreprocessor](Rekomendasi%20AI/preprocessor.py), [notebook intent](Chatbot%20AI/notebooks/Klasifikasi%20Intent.ipynb), dan [notebook sentimen](Sentimen%20Customer%20Form/Bilik_Kucing_Sentimen_Form.ipynb). |
 | Mendokumentasikan sumber dataset, API, dan library. | [Sumber data dan teknologi](#sumber-data-dan-teknologi) serta dokumentasi masing-masing proyek. |
 | Mengembangkan fitur generatif dengan API proprietary. | [Reasoning Gemini](Rekomendasi%20AI/reasoning.py) dan [RAG OpenAI dengan fallback Gemini](Chatbot%20AI/rag.py). |
 | Membandingkan minimal dua model atau konfigurasi dengan metrik yang sama. | [Perbandingan empat konfigurasi rekomendasi](Rekomendasi%20AI/README.md#44-hasil-perbandingan-model-dan-tuning). |
@@ -318,7 +318,7 @@ Tabel berikut merangkum luaran yang dapat diperiksa berdasarkan checklist Gen AI
 | Menguji model pada data uji terpisah. | [Ringkasan evaluasi](#ringkasan-evaluasi) dan tiga notebook eksperimen. |
 | Melatih model tambahan untuk membantu solusi. | [Model klasifikasi sentimen rekomendasi](#model-klasifikasi-sentimen-rekomendasi). |
 | Membangun sistem RAG dengan generation, embedding, dan vector database. | [RAG dan sinkronisasi](#chatbot-rag-dan-klasifikasi-intent), [skema pgvector](Chatbot%20AI/supabase/schema.sql). |
-| Melatih klasifikasi minimal empat intent dan menggunakannya untuk mengarahkan pertanyaan. | [Notebook intent](Chatbot%20AI/notebooks/klasifikasi-intent.ipynb) dan [implementasi classifier](Chatbot%20AI/intent.py). |
+| Melatih klasifikasi minimal empat intent dan menggunakannya untuk mengarahkan pertanyaan. | [Notebook intent](Chatbot%20AI/notebooks/Klasifikasi%20Intent.ipynb) dan [implementasi classifier](Chatbot%20AI/intent.py). |
 | Menyusun prompt terstruktur. | [Prompt chatbot](Chatbot%20AI/rag.py) dan [prompt alasan rekomendasi](Rekomendasi%20AI/reasoning.py). |
 | Menolak minimal sepuluh pertanyaan di luar konteks dan mencatat hasilnya. | [Pengujian chatbot](Chatbot%20AI/README.md#uji-pertanyaan-di-luar-konteks) dengan hasil 10 dari 10. |
 | Mendokumentasikan kontrak API bersama tim Full-stack. | [Kontrak dan koleksi Postman ketiga layanan](#kontrak-api-dan-koleksi-postman). |

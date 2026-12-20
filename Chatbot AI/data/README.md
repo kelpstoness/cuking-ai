@@ -23,6 +23,6 @@ File [dataset intent Bilik Kucing](dataset%20intent%20bilik%20kucing.csv) berisi
 
 Dataset digunakan untuk melatih dan menguji model Logistic Regression dengan preprocessing TF-IDF berbasis kata dan karakter. Hasil klasifikasi intent menentukan kategori pencarian awal dokumen pada sistem RAG. Data dibagi menjadi 8.000 data latih dan 2.000 data uji.
 
-Pembagian data, preprocessing, pelatihan, dan evaluasi tersedia pada [notebook klasifikasi intent](../notebooks/klasifikasi-intent.ipynb).
+Pembagian data, preprocessing, pelatihan, dan evaluasi tersedia pada [notebook klasifikasi intent](../notebooks/Klasifikasi%20Intent.ipynb).
 
 Data pertanyaan merupakan hasil penyusunan sintetis, sehingga evaluasi pada dataset ini belum menggambarkan performa model pada seluruh variasi percakapan pengunjung nyata.

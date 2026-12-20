@@ -4,7 +4,7 @@ Model ini dikembangkan untuk mengidentifikasi maksud pertanyaan pengguna chatbot
 
 ## Pipeline model
 
-Artefak [`bilik_intent_pipeline.joblib`](bilik_intent_pipeline.joblib) berisi preprocessing TF-IDF berbasis kata dan karakter serta classifier Logistic Regression yang telah dilatih menggunakan dataset intent. Pipeline menerima teks pertanyaan secara langsung dan menghasilkan label kategori. Proses pelatihan dan evaluasi tersedia di [notebook klasifikasi intent](../notebooks/klasifikasi-intent.ipynb).
+Artefak [`bilik_intent_pipeline.joblib`](bilik_intent_pipeline.joblib) berisi preprocessing TF-IDF berbasis kata dan karakter serta classifier Logistic Regression yang telah dilatih menggunakan dataset intent. Pipeline menerima teks pertanyaan secara langsung dan menghasilkan label kategori. Proses pelatihan dan evaluasi tersedia di [notebook klasifikasi intent](../notebooks/Klasifikasi%20Intent.ipynb).
 
 ## Integrasi dengan chatbot
 
