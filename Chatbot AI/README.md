@@ -66,7 +66,7 @@ Webhook menerima `knowledge.created`, `knowledge.updated`, dan `knowledge.delete
 
 ## 4. Eksperimen dan evaluasi intent
 
-[Notebook klasifikasi intent](notebooks/klasifikasi-intent.ipynb) memuat **10.000 pertanyaan berlabel**, masing-masing 2.500 untuk **Aturan Kafe**, **Event**, **FAQ & Umum**, dan **Panduan Adopsi**. Notebook menormalkan teks untuk mendeteksi duplikasi dan konflik label, lalu memakai pembagian 80:20 dengan 8.000 data latih dan 2.000 data uji.
+[Notebook klasifikasi intent](notebooks/Klasifikasi%20Intent.ipynb) memuat **10.000 pertanyaan berlabel**, masing-masing 2.500 untuk **Aturan Kafe**, **Event**, **FAQ & Umum**, dan **Panduan Adopsi**. Notebook menormalkan teks untuk mendeteksi duplikasi dan konflik label, lalu memakai pembagian 80:20 dengan 8.000 data latih dan 2.000 data uji.
 
 Pipeline menggabungkan TF-IDF kata dan karakter dengan Logistic Regression. Hasil yang tersimpan di notebook menunjukkan **akurasi 1,0000** dan **macro F1 1,0000** pada data uji, dengan 500 pertanyaan per kelas. Variasi dari pola kalimat yang sama masih bisa muncul pada kedua bagian data. Pengujian pada percakapan nyata dan penilaian kualitas jawaban RAG memerlukan evaluasi terpisah.
 
@@ -244,7 +244,7 @@ Diuji 19 Desember 2026 ke chatbot produksi (`POST https://bilikkucing.com/api/ch
 
 | Aspek | Bukti |
 | --- | --- |
-| Masalah, preprocessing, dan model intent | [Notebook](notebooks/klasifikasi-intent.ipynb) memuat data, pipeline, dan evaluasi 2.000 pertanyaan uji. |
+| Masalah, preprocessing, dan model intent | [Notebook](notebooks/Klasifikasi%20Intent.ipynb) memuat data, pipeline, dan evaluasi 2.000 pertanyaan uji. |
 | RAG, prompt, dan fallback | [Implementasi RAG](rag.py) memuat pencarian konteks, format jawaban, dan provider cadangan. |
 | Pertanyaan di luar konteks | [Uji 10 pertanyaan di luar konteks](#uji-pertanyaan-di-luar-konteks): 10 dari 10 ditolak dengan sopan. Postman juga berisi satu skenario uji. |
 | Kontrak API dan penanganan error | [Kontrak](kontrak-api-chatbot.md), koleksi Postman, Swagger, dan OpenAPI. |
