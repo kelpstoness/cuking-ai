@@ -160,7 +160,7 @@ Masukkan kunci yang baru dibuat ke `SENTIMENT_API_KEY` di `.env`. Jika layanan d
 Pilih salah satu cara memuat model.
 
 - **Unduh otomatis dari Hugging Face.** Biarkan `MODEL_DIR` kosong. Gunakan `MODEL_REPO_ID=ArtixZ20/Bilik-Kucing` dan isi `MODEL_REVISION` dengan SHA lengkap 40 karakter dari commit yang memuat `roberta_bilik_kucing_model_revisi.zip`. Isi `HF_TOKEN` hanya jika repositori model privat. [Riwayat commit model](https://huggingface.co/ArtixZ20/Bilik-Kucing/commits/main)
-- **Gunakan berkas lokal.** Unduh dan ekstrak ZIP model. Isi `MODEL_DIR` dengan path folder yang langsung berisi `config.json`, `metadata.json`, `model.safetensors`, dan berkas tokenizer. Contoh `MODEL_DIR=D:/model/roberta_bilik_kucing_model_revisi`. `MODEL_VERSION` adalah label opsional yang ditampilkan API untuk model lokal. [Berkas model di Hugging Face](https://huggingface.co/ArtixZ20/Bilik-Kucing/tree/main)
+- **Gunakan berkas lokal.** Unduh dan ekstrak ZIP model. Isi `MODEL_DIR` dengan path folder yang langsung berisi `config.json`, `metadata.json`, `model.safetensors`, dan berkas tokenizer. Contoh `MODEL_DIR=D:/model/roberta_bilik_kucing_model_revisi`. `MODEL_VERSION` adalah label opsional yang ditampilkan API untuk model lokal. [Unduh model sentimen di Google Drive](https://drive.google.com/drive/folders/1ufKFchhUsrMLlaqqPQIKUC4nyk-AYBoS?usp=sharing) | [Berkas model di Hugging Face](https://huggingface.co/ArtixZ20/Bilik-Kucing/tree/main)
 
 Simpan nilai kunci dan token di `.env` lokal. Sertakan hanya [`.env.example`](.env.example) saat menyiapkan ZIP submission.
 
